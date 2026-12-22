@@ -1,5 +1,7 @@
 # Carrière
 
+**Jouer : https://vin100zz.github.io/carriere/**
+
 Jeu de gestion pour téléphone : une carrière de footballeur, de 16 ans à la retraite. Pas de match à jouer : on choisit
 ses clubs, son travail, ses réponses aux dilemmes, et l'on vit avec. Application web installable (PWA), jouable sans
 réseau. Référence d'écran : Pixel 9 Pro XL.
