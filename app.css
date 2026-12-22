@@ -68,6 +68,14 @@ main.phone{position:relative;display:flex;flex-direction:column;height:100dvh;ma
 .spot.gk{background:var(--gk)}.spot.mid{background:var(--mid)}.spot.att{background:var(--att)}
 .spot[aria-checked=true]{background:var(--accent);color:var(--accent-ink)!important;box-shadow:0 0 0 3px #fff}
 
+/* Son visage : une pastille par teinte. */
+.looks{display:grid;gap:var(--s2)}
+.swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:var(--s2)}
+.swatches button{height:44px;padding:0;border:4px solid var(--bg);border-radius:var(--radius-box);background:var(--swatch);box-shadow:0 0 0 1px var(--line)}
+.swatches [aria-pressed=true]{box-shadow:0 0 0 2px var(--strong)}
+.phone .hero.scene.birth{min-height:150px}.birth .bust{width:62%}
+.phone .button.back{flex:1;justify-content:center}
+
 /* Trois maillots. */
 .suitors{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(210px,1fr) 30px 26px repeat(3,24px 24px) 8px;gap:0 var(--s2);margin:0 calc(-1*var(--s2))}
 .suitor{grid-row:1/-1;display:grid;grid-template-rows:subgrid;justify-items:center;min-width:0;padding:0;border:0;border-radius:var(--radius-card);background:var(--panel-2)}
@@ -111,7 +119,7 @@ main.phone{position:relative;display:flex;flex-direction:column;height:100dvh;ma
 .choice b{font:700 var(--fs-title)/24px var(--display);color:var(--strong)}
 .choice .line{width:100%}.choice.loan .line b{flex:1}
 .hints{display:flex;flex-wrap:wrap;gap:2px var(--s4);font-size:var(--fs-small);line-height:18px;font-weight:600}
-.hints i{font-style:normal;white-space:nowrap}
+.hints i{font-style:normal;max-width:100%}
 .hints.big{gap:var(--s2) var(--s6);font-size:var(--fs-body);line-height:24px}
 
 /* Les offres. */
@@ -151,6 +159,26 @@ main.phone{position:relative;display:flex;flex-direction:column;height:100dvh;ma
 .life{display:flex;align-items:center;justify-content:space-between;gap:var(--s3)}
 .life>div:first-child{min-width:0}
 .life b.big{font:700 var(--fs-hero)/40px var(--display);color:var(--strong)}
+
+/* Ce qu'on dira de lui, un don, un défi en cours. */
+.fate{padding:var(--s3) var(--s4);border-radius:var(--radius-card);background:var(--panel-2)}
+.fate b{font:700 var(--fs-title)/24px var(--display);color:var(--strong)}
+.fate .comp{margin-left:auto;padding:0 var(--s2)}
+.fate p{margin:var(--s1) 0 0}
+.fate.gift{background:var(--own-row)}
+.goal{padding:var(--s1) 0}
+.goal .line>:last-child{margin-left:auto}
+.goal i{display:block;height:4px;margin-top:var(--s1);border-radius:2px;background:linear-gradient(90deg,var(--strong) var(--done),var(--panel-2) 0)}
+.lines>.line.tall{min-height:56px}
+.sheet .segmented{--track-h:48px;flex:none}
+.sheet .segmented button{padding:0}
+.shelf{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}
+.choice.hire .line>:last-child{margin-left:auto;flex:none}
+.choice:disabled{opacity:.55;box-shadow:none;background:var(--panel-2)}
+.hero>.confetti{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none}
+.confetti i{position:absolute;left:var(--x);top:-12px;width:8px;height:12px;background:color-mix(in srgb,var(--accent) calc(100% - var(--h)*50%),#fff);animation:fall 2.4s var(--d) linear 2 both}
+@keyframes fall{to{translate:18px 620px;rotate:620deg}}
+@media(prefers-reduced-motion:reduce){.confetti{display:none}}
 
 /* Le volet du bas. */
 .sheet{width:100%;max-width:480px;max-height:86dvh;margin:auto auto 0;padding:var(--s4) var(--s4) calc(var(--s4) + var(--safe-b));border:0;border-radius:var(--radius-sheet) var(--radius-sheet) 0 0;box-shadow:var(--shadow-float);overflow-y:auto;scrollbar-width:none}

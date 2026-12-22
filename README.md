@@ -27,11 +27,14 @@ La partie et les carrières passées sont dans le stockage du navigateur : effac
 |---|---|
 | `js/engine.js` | Les règles : niveau, temps de jeu, saisons, offres, palmarès, score. Aucun affichage |
 | `js/events.js` | Les dilemmes : textes, conditions, effets, suites des années plus tard |
+| `js/legacy.js` | Dons, entourage, défis, destins : ce qui change d'une vie à l'autre et ce qui en reste |
+| `js/face.js`, `img/visage.png` | Le visage choisi, posé sur chaque maillot, et son vieillissement |
 | `js/ui.js`, `app.css` | Les écrans |
 | `charte.css` | La charte de Football Manager, copiée telle quelle |
 | `data/world.json`, `data/packs/` | Clubs, concurrents, salaires ; tenues et écussons par division |
 | `sw.js` | Le jeu hors ligne |
 | `tools/build_data.py` | Refait `data/` depuis les CSV de fmastra : `python tools/build_data.py CHEMIN_DE_FMASTRA` |
+| `tools/build_face.py` | Refait le masque du visage : `python tools/build_face.py CHEMIN_DE_FMASTRA` |
 | `tools/build_sw.mjs` | À lancer après tout changement (`node tools/build_sw.mjs`) : sans lui, un téléphone garde l'ancienne version |
 
 ## Vérifier
@@ -40,4 +43,5 @@ La partie et les carrières passées sont dans le stockage du navigateur : effac
 - `node tests/simulate.mjs 150 sense` : les mêmes avec des choix réfléchis, qui doivent rapporter nettement plus.
 - `node tests/ecrans.cjs 448 865` : une vie jouée au doigt dans Chromium, puis une autre sans réseau (demande Playwright).
 - `node tests/dilemmes.cjs 800` : chaque dilemme et chacune de ses issues tiennent à l'écran sans défiler.
+- `node tests/reprise.mjs main` : une partie commencée avec la version en ligne se finit avec la nouvelle.
 - `node tools/build_sw.mjs --verifie` : la liste des fichiers hors ligne est à jour.

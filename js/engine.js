@@ -1,5 +1,6 @@
 // La carrière : tout ce qui se calcule, sans rien de l'écran. L'état est un objet JSON : on le garde tel quel sur le téléphone.
 import {EVENTS} from './events.js';
+import {donFx,has,purse,STAFF,DONS,reached,near,destiny} from './legacy.js';
 
 export const POSITIONS=['GB','DD','DC','DG','MDC','MC','MOC','AILD','AILG','BU'];
 export const LINE={GB:'gk',DD:'def',DC:'def',DG:'def',MDC:'mid',MC:'mid',MOC:'mid',AILD:'att',AILG:'att',BU:'att'};
@@ -26,6 +27,8 @@ export const RELATION_NAMES={coach:'Entraîneur',vest:'Vestiaire',fans:'Supporte
 let W,byId,divs,memo=new Map();
 export function load(world){W=world;byId=new Map(world.clubs.map(c=>[c.id,c]));divs=new Map(world.divisions.map(d=>[d.id,d]));memo=new Map()}
 export const club=id=>byId.get(id);
+export {purse};
+export const divInfo=id=>divs.get(id);
 export const nation=code=>W.nations[code];
 export const nations=()=>W.nations;
 export const divOf=(s,id)=>divs.get(s.moves[id]||club(id).div);
@@ -74,16 +77,17 @@ export function share(s,id=s.club,{coach=id===s.club?s.rel.coach:55,promise=id==
  const target=rivals(s,id,s.pos,an)[(SLOTS[s.pos]||1)-1].niv;
  return .04+.92*logistic((level(s)+(coach-50)*.16+promise-(s.placard?.club===id?13:0)-target)/6.5)}
 export const role=part=>part>=.66?'Titulaire':part>=.42?'En balance':part>=.2?'Remplaçant':'Réserve';
-export function wage(s,id,part=share(s,id)){const l=level(s),base=curve(W.salaires,l+(part>.66?3:0))*clamp(Math.exp((strength(s,id)-l)/55),.6,1.9)*(divOf(s,id).pays==='SA'?3.5:1);return twoDigits(age(s)<=17?1400*Math.exp((strength(s,id)-105)/38):Math.max(1200,base))}
+export function wage(s,id,part=share(s,id)){const l=level(s),base=curve(W.salaires,l+(part>.66?3:0))*clamp(Math.exp((strength(s,id)-l)/55),.6,1.9)*(divOf(s,id).pays==='SA'?3.5:1);return twoDigits((age(s)<=17?1400*Math.exp((strength(s,id)-105)/38):Math.max(1200,base))*(donFx(s).salaire||1))}
 
 // Une vie qui commence.
 // `deja` : pour chaque dilemme, le nombre de vies écoulées depuis qu'on l'a vu.
-export function create({prenom,nom,nation:code,pos,deja={},seed=Math.floor(Math.random()*2**31)}){
- const s={v:1,graine:seed,rng:seed,prenom,nom,nation:code,pos,an:FIRST_YEAR,ne:FIRST_YEAR-16,phase:0,step:'club',club:null,axes:[],plafonds:[],rel:{coach:55,vest:50,fans:50,agent:60},fame:3,frag:0,usure:0,
+export function create({prenom,nom,nation:code,pos,deja={},don=null,look={peau:1,cheveux:1},seed=Math.floor(Math.random()*2**31)}){
+ const s={v:1,don,look,choix:{},equipe:[],depense:0,heros:0,perdues:0,finales:[],graine:seed,rng:seed,prenom,nom,nation:code,pos,an:FIRST_YEAR,ne:FIRST_YEAR-16,phase:0,step:'club',club:null,axes:[],plafonds:[],rel:{coach:55,vest:50,fans:50,agent:60},fame:3,frag:0,usure:0,
   contrat:null,pret:null,promesse:0,travail:[0,3],moves:{},europe:{},saison:null,saisons:[],trophees:[],sel:{m:0,b:0,an:null},gains:0,vus:{},fois:{},deja,suites:[],drapeaux:{},dilemme:null,offres:[],pic:0};
- const now=84+gauss(s)*4,pot=clamp(150+gauss(s)*13,124,188),w=WEIGHTS[pos];
+ const d=donFx(s),now=84+(d.now||0)+gauss(s)*4,pot=clamp(150+(d.pot||0)+gauss(s)*13,124,192),w=WEIGHTS[pos];
  const shape=(target,spread)=>{const raw=w.map(x=>target+(x-.16)*35+gauss(s)*spread),gap=target-levelFor(raw,pos);return raw.map(x=>x+gap)};
- s.axes=shape(now,6);s.plafonds=shape(pot,11).map((x,i)=>Math.max(x,s.axes[i]+8));s.frag=clamp(.25+gauss(s)*.12,.05,.6);
+ s.axes=shape(now,6);s.plafonds=shape(pot,11).map((x,i)=>Math.max(x,s.axes[i]+8));s.frag=clamp(.25+(d.frag||0)+gauss(s)*.12,.03,.9);s.usure=d.usure||0;s.fame+=d.fame||0;
+ s.rel={coach:55,vest:50,fans:50,agent:60};for(const k of RELATIONS)s.rel[k]+=d.rel?.[k]||0;
  s.offres=academies(s);return s}
 function academies(s){
  const country=nation(s.nation).debut,tiers=W.divisions.filter(d=>d.pays===country).map(d=>divClubs(s,d.id).sort((a,b)=>b.rep-a.rep));
@@ -98,30 +102,33 @@ export function toggleWork(s,i){s.travail=s.travail.includes(i)?s.travail.filter
 // Le classement : la force de chacun, un hasard d'automne, un autre de printemps, et ce que le joueur apporte.
 function table(s,div,part){const own=divOf(s,s.club).id===div?s.club:null;
  return divClubs(s,div).map(c=>{const a=fixed(s.graine,c.id,s.an,'aut')*7,b=fixed(s.graine,c.id,s.an,'pri')*7;return [c.id,strength(s,c.id)+(part==='mi'?a:(a+b)/1.5)+(c.id===own?bonus(s):0)]}).sort((x,y)=>y[1]-x[1]).map(x=>x[0])}
-const bonus=s=>{const target=rivals(s,s.club)[(SLOTS[s.pos]||1)-1].niv,q=s.saison;return clamp((level(s)-target)*.16,-3,7)*(q&&q.m?clamp(q.m/(q.dispo||40),0,1):0)+(q?.elan||0)};
+const mood=(s,k)=>50+(donFx(s).rel?.[k]||0)+(k==='fans'&&has(s,'image')?8:0);
+const welcome=(s,coach)=>{for(const k of ['coach','vest','fans'])s.rel[k]=clamp(mood(s,k)+(k==='coach'?coach-50:0),5,95)};
+const bonus=s=>{const target=rivals(s,s.club)[(SLOTS[s.pos]||1)-1].niv,q=s.saison;return clamp((level(s)-target)*.16,-3,7)*(q&&q.m?clamp(q.m/(q.dispo||40),0,1):0)+(q?.elan||0)+(donFx(s).elan||0)};
 export const rankNow=(s,part='mi')=>table(s,divOf(s,s.club).id,part).indexOf(s.club)+1;
 function qualify(s,part){const out={};for(const d of W.divisions)if(d.etage===1&&EUROPE[d.pays]){const [a,b,c]=EUROPE[d.pays];(part==='debut'?divClubs(s,d.id).sort((x,y)=>y.rep-x.rep).map(x=>x.id):table(s,d.id,'fin')).slice(0,c).forEach((id,i)=>out[id]=i<a?'C1':i<b?'C3':'C4')}return out}
 
 // Jouer une demi-saison, puis ce qui arrive.
 function playHalf(s){const q=s.saison,rounds=(divClubs(s,q.div).length-1),extra=s.phase?2:1+(s.europe[s.club]?6:0),games=rounds+extra,part=share(s),a=age(s);
  let off=q.arret/7+(s.arret||0);q.arret=0;
- if(rnd(s)<.1+s.frag*.35-clamp((s.axes[3]-110)/800,-.05,.08)+(a>31?.08:0)){const weeks=1+Math.floor(rnd(s)*rnd(s)*18);off+=weeks;q.blesse=(q.blesse||0)+weeks}
+ if(rnd(s)<.1+s.frag*.35-(has(s,'physio')?.06:0)-clamp((s.axes[3]-110)/800,-.05,.08)+(a>31?.08:0)){const weeks=1+Math.floor(rnd(s)*rnd(s)*18);off+=weeks;q.blesse=(q.blesse||0)+weeks}
  const out=Math.min(games,Math.round(off*games/20));s.arret=Math.max(0,Math.round(off-22));
  const free=games-out;q.dispo=(q.dispo||0)+games;
  const m=clamp(Math.round(free*clamp(part*1.12+gauss(s)*.04,.0,1)),0,free),t=Math.round(m*clamp(part*1.08,.1,1));
  q.m+=m;q.t+=t;const minutes=(t*84+(m-t)*22)/90;scoreFor(s,q,minutes,m);
  grow(s,part*(free/games));s.gains+=s.contrat.salaire*6;
- for(const k of RELATIONS)s.rel[k]+=(50-s.rel[k])*.06;if(m>2){const n=q.notes/q.m;move(s,'coach',(n-6.75)*7);move(s,'fans',(n-6.8)*9*part)}
+ for(const k of RELATIONS)s.rel[k]+=(mood(s,k)-s.rel[k])*.06;if(m>2){const n=q.notes/q.m;move(s,'coach',(n-6.75)*7);move(s,'fans',(n-6.8)*9*part)}
  callUp(s)}
 function scoreFor(s,q,minutes,m){const med=median(s,q.div),fin=s.axes[0],pas=s.axes[1],team=clamp((strength(s,s.club)-med)/70,-.3,.45);
  if(s.pos==='GB')q.cs+=poisson(s,minutes*.27*Math.exp((level(s)-med)/90+team));
- const g=poisson(s,minutes*GOALS[s.pos]*clamp(Math.exp((fin-med-4)/42+team),.25,2.3)),p=poisson(s,minutes*ASSISTS[s.pos]*clamp(Math.exp((pas-med-2)/45+team),.3,2.1));
+ const g=poisson(s,minutes*GOALS[s.pos]*(donFx(s).buts||1)*clamp(Math.exp((fin-med-4)/42+team),.25,2.3)),p=poisson(s,minutes*ASSISTS[s.pos]*clamp(Math.exp((pas-med-2)/45+team),.3,2.1));
  q.b+=g;q.p+=p;const per=m?(g*1.0/(GOALS[s.pos]*m+3)+p/(ASSISTS[s.pos]*m+3)):0;
  q.notes+=m*clamp(6.7+(level(s)-med)/70+per*.16+gauss(s)*.13,5.6,8.4)}
 function grow(s,part){const a=age(s),rate=a<=18?5.2:a<=21?4.7:a<=24?3.8:a<=27?2.2:a<=30?.9:0,school=a<=21?.8+club(s.club).formation/60:1;
+ const d=donFx(s),pace=rate*(a<22?d.jeune||1:d.mur||1)*(has(s,'technique')?1.14:1),slow=clamp(1+s.usure-(has(s,'kine')?.25:0),.15,2);
  const fade=s.pos==='GB'?KEEPER_FADE:FADE,past=Math.max(0,a-(s.pos==='GB'?33:30));
- s.axes=s.axes.map((x,i)=>{const room=clamp((s.plafonds[i]-x)/38,0,1.35),focus=s.travail.includes(i)?1.75:.72;
-  return Math.max(30,x+rate*room*focus*(.42+part*.78)*school-past*fade[i]*(s.travail.includes(i)?2.6:4.6)*(1+s.usure)+(past&&s.travail.includes(i)?.4:0))});
+ s.axes=s.axes.map((x,i)=>{const room=clamp((s.plafonds[i]-x)/38,0,1.35),focus=(s.travail.includes(i)?1.75:.72)*(d.travail||1);
+  return Math.max(30,x+pace*room*focus*(.42+part*.78)*school-past*fade[i]*(s.travail.includes(i)?2.6:4.6)*slow+(past&&s.travail.includes(i)?.4:0))});
  s.pic=Math.max(s.pic,level(s))}
 export function move(s,key,by){s.rel[key]=clamp(s.rel[key]+by,0,100)}
 
@@ -135,21 +142,29 @@ function tournament(s){ // l'été des années paires, une fois la saison finie
  const an=s.an+1;if(an%2)return;const world=an%4===2,n=nation(s.nation);if(age(s)<17||!s.saison.sel)return;
  const name=world?['CM','Coupe du monde']:{EU:['EU','Euro'],AM:['AM','Copa América'],AF:['AF','Coupe d’Afrique']}[n.continent],own=n.points+(level(s)-nationalBar(s))*4;
  const field=n.continent==='AF'&&!world?1560:1790;if(rnd(s)>logistic((own-(world?1480:1430))/70)){s.saison.tournoi=[name[0],name[1],'Non qualifié'];return}
- let round=-1,games=3;if(rnd(s)<logistic((own-field+230)/90)){round=0;while(round<4&&rnd(s)<logistic((own-field-round*22)/110+.12)){round++;games++}if(round<4)games++}
- caps(s,Math.min(7,games));s.saison.tournoi=[name[0],name[1],round<0?'Premier tour':KNOCKOUT[round]];if(round===4)win(s,name[0],name[1],an)}
+ let round=-1,games=3,p=0;if(rnd(s)<logistic((own-field+230)/90)){round=0;while(round<3&&rnd(s)<logistic((own-field-round*22)/110+.12)){round++;games++}games++;p=logistic((own-field-66)/110+.12)}
+ caps(s,Math.min(7,games));s.saison.tournoi=[name[0],name[1],round<0?'Premier tour':KNOCKOUT[round]];if(round===3)s.finales.push({slot:'tournoi',code:name[0],nom:name[1],an,p})}
 const win=(s,code,nom,an=s.an+1,pays=null)=>{const t={code,nom,an,pays,club:s.club};s.trophees.push(t);s.saison.gagnes.push(t)};
 
-function cup(s,force,levels,spread=9){let round=0;while(round<levels.length&&rnd(s)<logistic((force-levels[round])/spread+.25))round++;return round}
-function endSeason(s){const q=s.saison,d=divOf(s,s.club),order=table(s,d.id,'fin'),force=strength(s,s.club)+bonus(s),top=order.length?Math.max(...divClubs(s,d.id).map(c=>strength(s,c.id))):force;
+function cup(s,force,levels,spread=9){let round=0;while(round<levels.length-1&&rnd(s)<logistic((force-levels[round])/spread+.25))round++;return round}
+function endSeason(s){s.finales=[];const q=s.saison,d=divOf(s,s.club),order=table(s,d.id,'fin'),force=strength(s,s.club)+bonus(s),top=order.length?Math.max(...divClubs(s,d.id).map(c=>strength(s,c.id))):force;
  q.rang=order.indexOf(s.club)+1;if(q.rang===1&&q.m>=8)win(s,d.code,d.nom,s.an+1,d.pays);
  const first=W.divisions.find(x=>x.pays===d.pays&&x.etage===1),mid=median(s,first.id),names=['32e de finale','16e de finale',...KNOCKOUT],[code,nom]=CUPS[d.pays];
- const best=Math.max(...divClubs(s,first.id).map(c=>strength(s,c.id))),r=cup(s,force,[mid-32,mid-20,mid-9,mid-1,(mid+best)/2-3,best-9]);q.coupe=[code,nom,names[r]];if(r===6&&q.m>=8)win(s,code,nom,s.an+1,d.pays);
- const e=s.europe[s.club];if(e){const b=BASE_LEVEL[e],k=cup(s,force,[b-9,b-1,b+4,b+9,b+12]);q.europe=[e,EURO_NAMES[e],k===0?'Phase de ligue':KNOCKOUT[k-1]];if(k===5&&q.m>=8)win(s,e,EURO_NAMES[e])}
+ const best=Math.max(...divClubs(s,first.id).map(c=>strength(s,c.id))),r=cup(s,force,[mid-32,mid-20,mid-9,mid-1,(mid+best)/2-3,best-9]);q.coupe=[code,nom,names[r]];if(r===5)s.finales.push({slot:'coupe',code,nom,an:s.an+1,pays:d.pays,p:logistic((force-best+9)/9+.25)});
+ const e=s.europe[s.club];if(e){const b=BASE_LEVEL[e],k=cup(s,force,[b-9,b-1,b+4,b+9,b+12]);q.europe=[e,EURO_NAMES[e],k===0?'Phase de ligue':KNOCKOUT[k-1]];if(k===4)s.finales.push({slot:'europe',code:e,nom:EURO_NAMES[e],an:s.an+1,pays:null,p:logistic((force-b-12)/9+.25)})}
+ tournament(s);s.finales.sort((x,y)=>(TROPHY[y.code]||30)-(TROPHY[x.code]||30));finals(s)}
+// Une finale par saison se vit : la plus grande, si elle est neuve ou vaut le détour. Les autres se lisent au bilan.
+function finals(s){const q=s.saison;while(s.finales.length){const f=s.finales.shift(),there=q.m>=8||f.slot==='tournoi',seen=s.trophees.some(t=>t.code===f.code);
+  if(there&&!q.vecue&&(!seen||TROPHY[f.code]>=60&&rnd(s)<.7||rnd(s)<.3)){const c=context(s);c.finale={...f,rival:f.slot==='tournoi'?null:f.slot==='europe'?c.europeen:finalist(s)};c.force=f.p;
+   const pool=Object.entries(EVENTS).filter(([id,e])=>e.finale&&(!e.si||e.si(s,c))),fresh=pool.filter(([id])=>s.vus[id]===undefined),[id]=pick(s,fresh.length?fresh:pool);q.vecue=true;open(s,id,c);return}
+  if(rnd(s)<f.p){if(there)win(s,f.code,f.nom,f.an,f.pays);q[f.slot][2]='Vainqueur'}else if(there)s.perdues=(s.perdues||0)+1}
+ closeSeason(s)}
+const finalist=s=>{const d=divOf(s,s.club),top=W.divisions.find(x=>x.pays===d.pays&&x.etage===1);return pick(s,divClubs(s,top.id).filter(c=>c.id!==s.club).sort((a,b)=>strength(s,b.id)-strength(s,a.id)).slice(0,6)).id};
+function closeSeason(s){const q=s.saison,d=divOf(s,s.club);
  const n=q.m?q.notes/q.m:0;if(d.etage===1&&s.pos!=='GB'&&q.b>=(d.pays==='FR'||d.pays==='IT'?23:26)&&d.pays!=='SA')win(s,'★',`Meilleur buteur, ${d.nom}`,s.an+1);
  if(d.etage===1&&q.t>=24&&n>=7.45&&median(s,d.id)>124)win(s,'★',`Joueur de l’année, ${d.nom}`,s.an+1);
- tournament(s);
  if(level(s)>=166&&n>=7.4&&q.gagnes.some(t=>['C1','CM','EU','AM','D1','L1'].includes(t.code)))win(s,'BO','Ballon d’or',s.an+1);
- s.fame=clamp(s.fame*.86+Math.max(0,level(s)-88)*.13*(q.m>8?1:.4)+q.gagnes.length*3+(q.sel?2:0),0,100);
+ s.fame=clamp(s.fame*.86+Math.max(0,level(s)-88)*.13*(donFx(s).gloire||1)*(has(s,'image')?1.2:1)*(q.m>8?1:.4)+q.gagnes.length*3+(q.sel?2:0),0,100);
  s.europe=qualify(s,'fin');const all=Object.entries(RELEGATED).map(([up,[down,n]])=>[up,down,table(s,up,'fin').slice(-n),table(s,down,'fin').slice(0,n)]);
  q.monte=all.some(x=>x[3].includes(s.club));q.descend=all.some(x=>x[2].includes(s.club));
  for(const [up,down,losers,winners] of all){for(const id of losers)s.moves[id]=down;for(const id of winners)s.moves[id]=up}
@@ -162,7 +177,7 @@ export const context=s=>{const here=divClubs(s,divOf(s,s.club).id).filter(c=>c.i
 function draw(s){const due=s.suites.find(x=>x.an<=s.an);
  if(due){s.suites.splice(s.suites.indexOf(due),1);return open(s,due.id,due.c)}
  s.suites=s.suites.filter(x=>x.an>=s.an-1);
- const c=context(s),pool=Object.entries(EVENTS).filter(([id,e])=>!e.suite&&(e.phase===undefined||e.phase===s.phase)&&(s.vus[id]===undefined||(e.delai&&s.an-s.vus[id]>=e.delai))&&(!e.si||e.si(s,c)));
+ const c=context(s),pool=Object.entries(EVENTS).filter(([id,e])=>!e.suite&&!e.finale&&(e.phase===undefined||e.phase===s.phase)&&(s.vus[id]===undefined||(e.delai&&s.an-s.vus[id]>=e.delai))&&(!e.si||e.si(s,c)));
  // Une demi-saison sur six passe sans histoire. Ce qu'on a lu dans ses dernières vies attend son tour.
  if(!pool.length||(age(s)>17&&rnd(s)<.16))return false;const weight=([id,e])=>(e.poids||1)*([1,.1,.3,.6][s.deja?.[id]||0]??1);
  let x=rnd(s)*pool.reduce((n,p)=>n+weight(p),0);const [id]=pool.find(p=>(x-=weight(p))<0)||pool[0];return open(s,id,c)}
@@ -173,10 +188,11 @@ export const event=s=>EVENTS[s.dilemme.id];
 const otherNation=s=>{const list=Object.keys(W.nations).filter(k=>k!==s.nation&&W.nations[k].niveaux[s.pos][(SLOTS[s.pos]||1)+1]<=level(s)+2);return list.length?pick(s,list):null};
 export const helpers={nation,otherNation,gap:s=>level(s)-nationalBar(s),floor:s=>['FR3','EN2','ES2','IT2','DE2'].includes(divOf(s,s.club).id)||!RELEGATED[divOf(s,s.club).id]?0:2,level,age,share,club,strength,value,axis:(s,i)=>s.axes[i],country:s=>divOf(s,s.club).pays,start:s=>nation(s.nation).debut,
  loan:s=>{const list=W.clubs.filter(c=>c.id!==s.club&&divOf(s,c.id).pays===divOf(s,s.club).pays&&share(s,c.id)>.5).sort((a,b)=>strength(s,b.id)-strength(s,a.id)).slice(0,4);return list.length?pick(s,list).id:null}};
-export const chance=(s,choice)=>choice.p?clamp(choice.p(s,s.dilemme.c),.05,.95):1;
+export const chance=(s,choice)=>choice.p?clamp(choice.p(s,s.dilemme.c)-(event(s).finale?.09:0)+(donFx(s).reussite||0)+(has(s,'mental')?.05:0),.05,.95):1;
 export const odds=p=>{let best=[1,2];for(const d of [2,3,4,5,10,20])for(const n of d<=5?Array.from({length:d-1},(_,i)=>i+1):[1,d-1])if(Math.abs(n/d-p)<Math.abs(best[0]/best[1]-p)-1e-6)best=[n,d];return `${best[0]} chance${best[0]>1?'s':''} sur ${best[1]}`};
-export function answer(s,i){const choice=event(s).choix[i],good=rnd(s)<chance(s,choice),[text,fx={}]=good||!choice.ko?choice.ok:choice.ko;
- s.dilemme.issue={choix:choice.t,texte:typeof text==='function'?text(s,s.dilemme.c):text,effets:apply(s,fx),bien:good};const next=event(s).apres;if(next)follow(s,next)}
+export function answer(s,i){s.choix={...s.choix,[s.dilemme.id]:i};const choice=event(s).choix[i],good=rnd(s)<chance(s,choice),[text,fx={}]=good||!choice.ko?choice.ok:choice.ko;
+ s.dilemme.issue={choix:choice.t,texte:typeof text==='function'?text(s,s.dilemme.c):text,effets:apply(s,fx),bien:good};
+ if(event(s).finale&&!good){s.perdues=(s.perdues||0)+1;s.dilemme.issue.effets.unshift([-1,'Finale perdue'])}const next=event(s).apres;if(next)follow(s,next)}
 const follow=(s,[id,years])=>{const {ami,jeune,double,amour}=s.dilemme?.c||{};s.suites.push({id,an:s.an+years,c:{ami,jeune,double,amour}})}
 export function apply(s,fx){const seen=[],c=s.dilemme?.c||{};
  for(const k of RELATIONS)if(fx[k]){move(s,k,fx[k]);seen.push([fx[k]>0?1:-1,RELATION_NAMES[k]])}
@@ -192,10 +208,12 @@ export function apply(s,fx){const seen=[],c=s.dilemme?.c||{};
  if(fx.but){s.saison.b+=fx.but;seen.push([1,'+1 but'])}
  if(fx.drapeau)s.drapeaux[fx.drapeau]=s.an;
  if(fx.selection)s.drapeaux.selection=fx.selection;
- if(fx.coachNeuf){s.rel.coach=50;s.promesse=0;s.placard=null}
- if(fx.placard){s.placard={club:s.club,an:s.an};s.rel.coach=Math.min(s.rel.coach,24);seen.push([-1,'Écarté de l’équipe'])}
+ if(fx.coachNeuf){s.rel.coach=mood(s,'coach');s.promesse=0;s.placard=null}
+ if(fx.placard){s.placard={club:s.club,an:s.an};s.ecarte??=s.an;s.rel.coach=Math.min(s.rel.coach,24);seen.push([-1,'Écarté de l’équipe'])}
  if(fx.libre){s.contrat.fin=s.an+1;seen.push([-1,'Libre en juin'])}
  if(fx.suite)follow(s,fx.suite);
+ if(fx.trophee){const f=c.finale;win(s,f.code,f.nom,f.an,f.pays);s.saison[f.slot][2]='Vainqueur';s.heros=(s.heros||0)+1;seen.unshift([1,f.nom])}
+ if(fx.arret>=16&&donFx(s).phenix){s.axes=s.axes.map(x=>x+4);s.plafonds=s.plafonds.map((x,i)=>Math.max(x+5,s.axes[i]));seen.push([1,'Tu reviendras plus fort'])}
  if(fx.elan){s.saison.elan=(s.saison.elan||0)+fx.elan;seen.push([fx.elan>0?1:-1,'Équipe'])}
  if(fx.butsPlus){const n=2+Math.floor(rnd(s)*fx.butsPlus);s.saison.b+=n;seen.push([1,`+${n} buts`])}
  if(fx.nation){s.nation=c.pays;seen.push([1,nation(c.pays).nom])}
@@ -203,14 +221,14 @@ export function apply(s,fx){const seen=[],c=s.dilemme?.c||{};
  return seen}
 
 // Un prêt : on garde son contrat, on change de maillot jusqu'en juin. En janvier, on le demande soi-même quand on est barré.
-export function lend(s,id){s.pret={club:s.club,contrat:{...s.contrat}};s.club=id;s.prets=[];Object.assign(s.saison,{club:id,div:divOf(s,id).id,pret:true});Object.assign(s.rel,{coach:60,vest:50,fans:50});s.promesse=0}
+export function lend(s,id){s.pret={club:s.club,contrat:{...s.contrat}};s.club=id;s.prets=[];Object.assign(s.saison,{club:id,div:divOf(s,id).id,pret:true});welcome(s,60);s.promesse=0}
 const borrowers=(s,from,least=.5)=>{const pays=divOf(s,from).pays;return W.clubs.filter(c=>c.id!==s.club&&c.id!==from&&divOf(s,c.id).pays===pays&&strength(s,c.id)<strength(s,from)-2).map(c=>({id:c.id,part:share(s,c.id),rep:strength(s,c.id)})).filter(o=>o.part>=least).sort((a,b)=>b.rep-a.rep)};
 function winterLoans(s){if(s.pret||age(s)>30||share(s)>=.42||s.contrat.fin<=s.an+1||s.arret>8)return [];const list=borrowers(s,s.club).slice(0,9),out=[];while(list.length&&out.length<3)out.push(list.splice(Math.floor(rnd(s)*list.length),1)[0]);return out.sort((a,b)=>b.rep-a.rep).map(({id,part})=>({id,part}))}
 export function play(s){playHalfOrDraw(s)}
 function playHalfOrDraw(s){if(s.phase===0){s.saison.role=role(share(s));playHalf(s);if(!draw(s))second(s)}else if(!draw(s)){playHalf(s);endSeason(s)}}
 // L'hiver n'arrête le jeu que s'il a du neuf : un rang qui a changé, une blessure, une porte de sortie, la première saison.
 const second=s=>{const q=s.saison;s.phase=1;s.step='saison';s.prets=winterLoans(s);if(s.saisons.length&&!s.prets.length&&!(q.blesse>=6)&&role(share(s))===q.role)playHalfOrDraw(s)};
-export function resume(s){s.dilemme=null;if(s.phase===0)second(s);else{playHalf(s);endSeason(s)}}
+export function resume(s){const last=event(s);s.dilemme=null;if(last.finale)return finals(s);if(s.phase===0)second(s);else{playHalf(s);endSeason(s)}}
 
 // L'été : les offres. Trois appétits, le plus grand club, le plus de jeu, le plus d'argent, tirés de clubs que son niveau intéresse.
 export function toSummer(s){s.an++;s.phase=0;s.promesse*=.4;s.prets=[];s.arret=Math.max(0,(s.arret||0)-8);if(s.placard&&s.an-s.placard.an>=2)s.placard=null;const lent=s.pret&&s.saisons.at(-1);if(s.drapeaux.selection)s.drapeaux.selection--;
@@ -236,15 +254,23 @@ function stay(s){const part=share(s),left=s.contrat.fin-s.an,market=wage(s,s.clu
  const renew=left<=1||(market>s.contrat.salaire*1.45&&part>.42);
  return {id:s.club,part,salaire:renew?Math.max(market,left>0?s.contrat.salaire:0):s.contrat.salaire,fin:renew?s.an+(age(s)>=33?1:age(s)>=30?2:3):s.contrat.fin,prolonge:renew,nego:null}}
 export const NEGOTIATION=[['salaire','Un meilleur salaire','+20 %'],['jeu','Du temps de jeu garanti','L’entraîneur s’engage'],['prime','Une prime à la signature','6 mois de salaire'],['pret','Être prêté pour commencer','']];
-export const negotiationOdds=(s,o,kind)=>clamp(.42+(s.rel.agent-50)/140+s.fame/320+(kind==='jeu'?(o.part-.5)*.3:kind==='pret'?.33:0)-(o.type==='pret'?.1:0),.1,.85);
+export const negotiationOdds=(s,o,kind)=>clamp(.42+(s.rel.agent-50)/140+s.fame/320+(has(s,'avocat')?.15:0)+(kind==='jeu'?(o.part-.5)*.3:kind==='pret'?.33:0)-(o.type==='pret'?.1:0),.1,.85);
 export function negotiate(s,o,kind){const ok=rnd(s)<negotiationOdds(s,o,kind);o.nego={kind,ok};if(ok){if(kind==='salaire')o.salaire=twoDigits(o.salaire*1.2);if(kind==='pret'){o.pretA=o.preteur;o.part=share(s,o.pretA)}}else o.froid=true;return ok}
 export function sign(s,o){const moved=o.id!==s.club;
  if(o.type==='pret'){s.pret={club:s.club,contrat:{...s.contrat}};s.club=o.id}
  else{s.club=o.id;s.contrat={salaire:o.salaire,fin:o.fin};if(o.pretA){s.pret={club:o.id,contrat:{...s.contrat}};s.club=o.pretA}}
- if(moved){Object.assign(s.rel,{coach:55,vest:50,fans:50});s.promesse=0;s.drapeaux.capitaine=0;if(!s.pret)s.placard=null}
+ if(moved){welcome(s,55);s.promesse=0;s.drapeaux.capitaine=0;if(!s.pret)s.placard=null}
  if(o.froid)move(s,'coach',-9);if(o.nego?.ok&&o.nego.kind==='jeu')s.promesse+=7;if(o.nego?.ok&&o.nego.kind==='prime')s.gains+=o.salaire*6;
  openSeason(s)}
 export const canRetire=s=>age(s)>=32;
+// L'entourage, et ce que cette vie laisse.
+export const staff=s=>Object.entries(STAFF).map(([id,x])=>({id,...x,pris:has(s,id),libre:!has(s,id)&&purse(s)>=x.prix}));
+export function hire(s,id){const x=STAFF[id];if(has(s,id)||purse(s)<x.prix)return false;s.equipe=[...(s.equipe||[]),id];s.depense=(s.depense||0)+x.prix;return true}
+export const defis=s=>reached(s,divInfo);
+export const proches=(s,done)=>near(s,divInfo,done);
+export const destin=(s,seen={})=>destiny(s,divInfo,seen,{club:id=>club(id)?.nom||'',nation:nation(s.nation).nom,home:f=>{const n={};for(const q of f.all)n[q.club]=(n[q.club]||0)+q.m;return +Object.entries(n).sort((a,b)=>b[1]-a[1])[0][0]}});
+// Trois dons au hasard parmi ceux que les défis ont ouverts, dont un neuf si possible.
+export function gifts(pos,count,rand=Math.random){const open=Object.keys(DONS).filter(k=>(DONS[k].seuil||0)<=count&&(!DONS[k].pour||DONS[k].pour({pos}))),out=[];while(out.length<3)out.push(open.splice(Math.floor(rand()*open.length),1)[0]);return out}
 export function retire(s){s.step='fin';s.offres=[];s.score=score(s);s.finie=true}
 
 // Le bilan d'une vie.

@@ -465,3 +465,38 @@ export const EVENTS={
   {t:'Revoir l’action toute la nuit',ok:['Cent fois. Tu ne la referas plus.',{axe:{1:3,4:3},vest:-2}]}]},
 };
 const loanClub=s=>h.loan(s);
+
+// Les finales : une seule scène, un seul choix, et le trophée au bout. `c.force` : la chance que l'équipe aurait sans toi.
+const F=up=>({risque:'Finale perdue',...up});
+Object.assign(EVENTS,Object.fromEntries(Object.entries({
+ finTir:{qui:'Entraîneur',titre:'Le cinquième tireur',si:s=>field(s),texte:c=>`${c.finale.nom}. Tirs au but. Il en reste un à tirer, et personne ne lève la main.`,choix:[
+  {t:'Lever la main',p:(s,c)=>.32+c.force*.3+(h.axis(s,0)+h.axis(s,5)-200)/420,ok:['Trois pas d’élan. Le filet tremble, puis tout le stade.',{trophee:1,fans:14,fame:10,vest:8}],ko:['Le poteau. Tu entends encore le bruit.',{fans:-12,axe:{5:3}}]},
+  {t:'Laisser le tir à un cadre',p:(s,c)=>.22+c.force*.6,ok:[(s,c)=>`${c.ami} marque. Tu es le premier à lui sauter dessus.`,{trophee:1,vest:5}],ko:[(s,c)=>`${c.ami} tire au-dessus. Il ne lèvera pas les yeux.`,{vest:-5}]}]},
+ finPause:{qui:'Vestiaire',titre:'Menés à la pause',texte:c=>`${c.finale.nom}. Zéro à un. L’entraîneur s’est tu. Le vestiaire regarde ses chaussures.`,choix:[
+  {t:'Prendre la parole',p:(s,c)=>.12+c.force*.6+s.rel.vest/420,ok:['Tu dis trois phrases. Deux buts en dix minutes.',{trophee:1,vest:16,fame:6}],ko:['Les mots étaient bons. Le ballon, non.',{vest:4}]},
+  {t:'Demander tous les ballons',p:(s,c)=>.08+c.force*.6+(h.level(s)-100)/260,ok:['Tu renverses le match à toi seul.',{trophee:1,fans:14,fame:12}],ko:['Tu as tout tenté. Trop, peut-être.',{fans:3,vest:-6}]}]},
+ finBlesse:{qui:'Médecin',titre:'La veille de la finale',texte:c=>`${c.finale.nom}, demain. Ta cheville a doublé de volume. Avec une piqûre, tu peux jouer. Après, on ne sait pas.`,choix:[
+  {t:'Jouer, piqûre ou pas',p:(s,c)=>.1+c.force*.85,ok:['Tu soulèves le trophée sur une jambe.',{trophee:1,fans:14,coach:8,arret:7,frag:.05}],ko:['Sorti à l’heure de jeu, en larmes.',{fans:6,arret:14,frag:.08}]},
+  {t:'Laisser ma place',p:(s,c)=>c.force*.85,ok:['Gagnée sans toi. Tu souris sur la photo, au bout du rang.',{trophee:1,vest:6}],ko:['Perdue. Tu ne sauras jamais si tu aurais changé quelque chose.',{axe:{5:-2}}]}]},
+ finMinute:{qui:'Coéquipier',titre:'Quatre-vingt-douzième',si:s=>field(s),texte:c=>`${c.finale.nom}, un partout. Le ballon te revient à vingt mètres. ${c.ami} est seul à droite.`,choix:[
+  {t:'Frapper',p:(s,c)=>.12+c.force*.45+(h.axis(s,0)-70)/330,ok:['Pleine lucarne. On te retrouve sous dix joueurs.',{trophee:1,but:1,fans:16,fame:13}],ko:['Au-dessus. Ils marquent en prolongation.',{fans:-8,vest:-8}]},
+  {t:'Servir le coéquipier',p:(s,c)=>.14+c.force*.5+(h.axis(s,1)-75)/360,ok:[(s,c)=>`${c.ami} n’a plus qu’à pousser. Il te désigne du doigt.`,{trophee:1,vest:15,fame:5}],ko:['La passe est un peu longue. Tout le monde a vu que tu étais en position.',{fans:-6}]}]},
+ finCrampes:{qui:'Entraîneur',titre:'La prolongation',texte:c=>`${c.finale.nom}, 105e minute. Tu as des crampes aux deux mollets. Il me reste un changement.`,choix:[
+  {t:'Rester sur le terrain',p:(s,c)=>.1+c.force*.65+(h.axis(s,3)-80)/360,ok:['Tu finis en marchant, mais tu finis champion.',{trophee:1,fans:12,coach:8,arret:3}],ko:['Le ballon passe devant toi. Tes jambes ne répondent plus.',{coach:-6,arret:5}]},
+  {t:'Demander à sortir',p:(s,c)=>.06+c.force*.85,ok:['Ton remplaçant marque. Tu cours vers lui, crampes comprises.',{trophee:1,coach:10,vest:8}],ko:['Du banc, on ne peut que regarder.',{coach:4}]}]},
+ finPlan:{qui:'Entraîneur',titre:'Le plan de match',texte:c=>`${c.finale.nom}. J’ai deux plans, et le groupe est partagé. Toi, tu les attaquerais, ou tu les attendrais ?`,choix:[
+  {t:'Les attaquer d’entrée',p:(s,c)=>.16+c.force*.72,ok:['Deux buts avant la demi-heure. Ils ne s’en remettent pas.',{trophee:1,fans:10,coach:6}],ko:['Contre, contre, contre. Trois fois.',{coach:-8}]},
+  {t:'Les attendre',p:(s,c)=>.24+c.force*.5,ok:['Un seul tir cadré, le bon.',{trophee:1,coach:12}],ko:['Un corner à la 88e. Tout ça pour ça.',{fans:-6}]}]},
+ finBanc:{qui:'Entraîneur',titre:'Sur le banc',si:(s,c)=>c.part<.62,texte:c=>`${c.finale.nom}, zéro partout, 70e. Échauffe-toi. Tu entres maintenant, ou je te garde pour la prolongation ?`,choix:[
+  {t:'« Maintenant »',p:(s,c)=>.14+c.force*.62+(h.level(s)-90)/420,ok:['Six minutes après, tu délivres tout le monde.',{trophee:1,but:1,fame:12,promesse:4}],ko:['Le jeu va trop vite. Tu n’entres jamais vraiment dedans.',{coach:-6}]},
+  {t:'« Garde-moi »',p:(s,c)=>.12+c.force*.72,ok:['Jambes fraîches contre jambes mortes.',{trophee:1,coach:9,promesse:3}],ko:['Il n’y a pas eu de prolongation.',{axe:{5:2}}]}]},
+ finRouge:{qui:'Coéquipier',titre:'Dernier défenseur',si:s=>['DC','DD','DG','MDC'].includes(s.pos),texte:c=>`${c.finale.nom}, un but d’avance, 89e. Leur attaquant file seul. Tu es le dernier.`,choix:[
+  {t:'Le tacler',p:(s,c)=>.2+c.force*.45+(h.axis(s,4)-90)/280,ok:['Le ballon, rien que le ballon. Un but de défenseur.',{trophee:1,fans:14,fame:8}],ko:['Rouge et penalty. Tu vois la suite du tunnel.',{fans:-10,arret:3}]},
+  {t:'L’accompagner vers l’extérieur',p:(s,c)=>.22+c.force*.4+(h.axis(s,5)-90)/300,ok:['Il s’excentre, il tire, le gardien s’en charge.',{trophee:1,coach:10,axe:{4:2}}],ko:['Il rentre sur son bon pied.',{fans:-5}]}]},
+ finGants:{qui:'Coéquipier',titre:'Le dernier tir',si:s=>!field(s),texte:c=>`${c.finale.nom}. Si tu arrêtes celui-ci, c’est fini. Leur capitaine pose le ballon et ne te regarde pas.`,choix:[
+  {t:'Choisir un côté',p:(s,c)=>.2+c.force*.35+(h.axis(s,0)-90)/280,ok:['La main opposée. Toute l’équipe court vers toi.',{trophee:1,fans:18,fame:14}],ko:['Il a choisi l’autre.',{axe:{5:2}}]},
+  {t:'Le faire attendre, puis bouger',p:(s,c)=>.18+c.force*.3+(h.axis(s,5)-80)/300,ok:['Il doute une seconde. Il tire dans tes bras.',{trophee:1,fans:16,fame:16}],ko:['Panenka. Il fallait oser.',{fans:-3}]}]},
+ finGardien:{qui:'Entraîneur',titre:'Le corner de la dernière chance',si:s=>!field(s),texte:c=>`${c.finale.nom}. Menés d’un but, 94e, corner pour nous. Tu me regardes. Tu veux monter ?`,choix:[
+  {t:'Monter dans leur surface',p:(s,c)=>.08+c.force*.5+(h.axis(s,3)-80)/420,ok:['Ta tête. TA tête. On gagne en prolongation.',{trophee:1,but:1,fans:20,fame:20}],ko:['Dégagement, but vide. Tu cours, mais trop tard.',{fame:3}]},
+  {t:'Rester et croire aux autres',p:(s,c)=>.06+c.force*.6,ok:[(s,c)=>`${c.ami} surgit au second poteau. Puis tu arrêtes tout.`,{trophee:1,vest:8,axe:{5:3}}],ko:['Le corner ne donne rien. C’est fini.',{}]}]},
+}).map(([id,e])=>[id,{...e,finale:true,match:c=>c.finale.rival,delai:3,choix:e.choix.map(F)}])));
