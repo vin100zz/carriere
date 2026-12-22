@@ -36,14 +36,38 @@ const trophyChip=t=>`<span class="comps">${t.pays&&t.pays!=='FR'?flag(FLAGS[t.pa
 const position=pos=>`<span class="position ${E.LINE[pos]}">${pos}</span>`;
 const ordinal=n=>n===1?'1er':`${n}e`;
 const figure=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'\u202f');
-const MOUTHS=[[8,'M4.6 11.6Q8 8.4 11.4 11.6','Au plus bas'],[28,'M4.6 11.15Q8 9.5 11.4 11.15','Basse'],[50,'M4.6 10.6Q8 10.6 11.4 10.6','Correcte'],[84,'M4.6 10.1Q8 12 11.4 10.1','Bonne'],[110,'M4.6 9.6Q8 13.2 11.4 9.6','Excellente']];
-const face=v=>{const [hue,d,label]=MOUTHS[Math.min(4,Math.floor(v/20))];return `<svg class="face" viewBox="0 0 16 16" role="img" aria-label="${label}" style="--hue:${hue}"><circle class="head" cx="8" cy="8" r="8"/><circle class="eye" cx="5.4" cy="6.2" r="1.1"/><circle class="eye" cx="10.6" cy="6.2" r="1.1"/><path d="${d}"/></svg>`};
+const paths={
+ check:'M5 12l4 4L19 6', next:'M4 12h16m-7-7 7 7-7 7', back:'M20 12H4m7-7-7 7 7 7',
+ moon:'M20.9 14A9 9 0 0 1 10 3.1 9.1 9.1 0 1 0 20.9 14Z',
+ sun:'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
+ shirt:'M8 3Q12 10 16 3L22 7 19 12 17 11V21H7V11L5 12 2 7Z',
+ career:'M3 20h18M6 16v-4m6 4V8m6 8V4',
+ cup:'M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5M12 14v6m-5 1h10',
+ dilemma:'M12 21V15L5 8V3M2 6L5 3 8 6M12 15L19 8V3M16 6L19 3 22 6',
+ market:'M3 7H21L17 3M21 17H3L7 21'
+};
+const icon=k=>`<svg class="glyph ${k}" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`;
+const THEME='carriere:theme';
+function applyTheme(light){
+ document.documentElement.classList.toggle('light',light);
+ document.querySelector('meta[name="theme-color"]').content=light?'#f4f6fa':'#0e151f';
+}
+applyTheme(read(THEME,'dark')==='light');
+const themeButton=()=>document.documentElement.classList.contains('light')
+ ?`<button data-do="theme" aria-label="Mode sombre">${icon('moon')}</button>`
+ :`<button data-do="theme" aria-label="Mode clair">${icon('sun')}</button>`;
+const stages={club:['Premier club','shirt'],saison:['Saison','shirt'],dilemme:['Dilemme','dilemma'],mercato:['Mercato','market'],bilan:['Bilan','shirt'],fin:['Retraite','shirt']};
+function tabs(){
+ const [title,key]=stages[s.step];
+ return `<nav class="tabs" aria-label="Ma carrière"><button data-do="current" aria-current="page">${icon(key)}${title}</button><button data-do="career">${icon('career')}Carrière</button><button data-do="collection">${icon('cup')}Collection</button></nav>`;
+}
+const awardChip=()=>`<span class="comp won" role="img" aria-label="Défi réussi">${icon('cup')}</span>`;
 const hero=(id,cls,html)=>{const [field,ink,sash,hi,lo,shade,trim,opacity]=E.club(id).couleurs;return `<div class="hero ${cls}" style="--hero-field:${field};--hero-field-hi:${hi};--hero-field-lo:${lo};--hero-shade:${shade};--hero-trim:${trim};color:${ink}"><i class="hero-sash" style="background:${sash};opacity:${opacity}"></i><i class="hero-sash thin" style="background:${sash};opacity:${opacity}"></i>${html}</div>`};
 const bust=id=>`<div class="bust">${body(id)}</div>`;
-const bar=(date,menu=true)=>`<header class="topbar"><strong>${date}</strong>${menu?`<span>${E.age(s)} ans</span><button data-do="career" aria-label="Ma carrière"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button>`:''}</header>`;
-const cta=(text,act,off)=>`<button class="cta" data-do="${act}"${off?' disabled':''}><span>${text}</span></button>`;
+const bar=(date,menu=true)=>`<header class="topbar"><strong>${menu?stages[s.step][0]:'Carrière'}</strong><span>${date}${menu?` · ${E.age(s)} ans`:''}</span>${themeButton()}</header>`;
+const cta=(text,act,off)=>`<button class="cta" data-do="${act}"${off?' disabled':''}><span>${text}</span>${icon('next')}</button>`;
 const hints=(list,big)=>`<span class="hints${big?' big':''}">${list.map(([way,t])=>`<i class="${way>0?'up':'down'}">${esc(t)}</i>`).join('')}</span>`;
-const page=(top,view,foot)=>`${top}<div class="view">${view}</div>${foot?`<footer class="foot">${foot}</footer>`:''}`;
+const page=(top,view,foot)=>`${top}<div class="view">${view}</div>${foot?`<footer class="foot">${foot}</footer>`:''}${s?tabs():''}`;
 
 // Naissance.
 const SPOTS={BU:[50,13],AILG:[17,24],MOC:[50,32],AILD:[83,24],MC:[50,50],MDC:[50,67],DG:[14,74],DC:[36,82],DD:[86,74],GB:[64,91]};
@@ -57,9 +81,9 @@ const BIRTH=[()=>{const past=read(LIVES,[]).length||openGifts();return page(bar(
  <div class="names"><label>Prénom<input class="field" id="prenom" maxlength="14" autocomplete="off" value="${esc(draft.prenom)}"></label><label>Nom<input class="field" id="nom" maxlength="14" autocomplete="off" value="${esc(draft.nom)}"></label></div>
  <div class="flags" role="group" aria-label="Nationalité">${Object.entries(E.nations()).map(([k,n])=>`<button data-do="nation" data-v="${k}" aria-pressed="${k===draft.nation}" aria-label="${esc(n.nom)}">${flag(n.drapeau)}</button>`).join('')}</div></div>`,cta('Choisir mon poste','step'))},
  ()=>page(bar(`${E.FIRST_YEAR}`,false),`<div class="body"><h1 class="page-title">Ton poste</h1><div class="pitch" role="radiogroup" aria-label="Poste"><i class="edge"></i><i class="half"></i><i class="circle"></i>${E.POSITIONS.map(p=>`<button class="spot ${E.LINE[p]}" role="radio" data-do="position" data-v="${p}" aria-checked="${p===draft.pos}" aria-label="${E.POSITION_NAMES[p]}" style="left:${SPOTS[p][0]}%;top:${SPOTS[p][1]}%">${p}</button>`).join('')}</div></div>`,
-  `<button class="button" data-do="back">Retour</button>${cta(`Devenir ${E.POSITION_NAMES[draft.pos].toLowerCase()}`,'step')}`),
+  `<button class="button" data-do="back">${icon('back')}Retour</button>${cta(`Devenir ${E.POSITION_NAMES[draft.pos].toLowerCase()}`,'step')}`),
  ()=>{const next=Object.values(DONS).filter(d=>d.seuil>openGifts()).sort((a,b)=>a.seuil-b.seuil)[0],left=next&&next.seuil-openGifts();return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.club,'scene close',bust(draft.club))}<div class="body"><div class="heading"><h1 class="page-title">Ton don</h1>${next?`<span class="muted">Un nouveau dans ${left} défi${left>1?'s':''}</span>`:''}</div>
- <div class="choices">${draft.dons.map(k=>`<button class="choice" data-do="begin" data-v="${k}"><b>${DONS[k].nom}</b>${hints([[1,DONS[k].plus],[-1,DONS[k].moins]])}</button>`).join('')}</div></div>`,'<button class="button back" data-do="back">Retour</button>')}];
+ <div class="choices">${draft.dons.map(k=>`<button class="choice" data-do="begin" data-v="${k}"><b>${DONS[k].nom}</b>${hints([[1,DONS[k].plus],[-1,DONS[k].moins]])}</button>`).join('')}</div></div>`,`<button class="button back" data-do="back">${icon('back')}Retour</button>`)}];
 function creation(){draft??=newDraft();return BIRTH[draft.etape]()}
 
 function firstClub(){return page(bar(`Juin ${s.an}`),`<div class="body"><h1 class="page-title">Choisis ton premier club</h1><div class="suitors">${s.offres.map((o,i)=>`<button class="suitor" data-do="choose" data-v="${i}" aria-pressed="${i===chosen}">${body(o.id)}<b class="cut" data-fit="14">${name(o.id)}</b>${league(E.divOf(s,o.id))}<span class="r1">${starBar(o.formation)}</span><span class="r2">vers ${o.age} ans</span><span class="r3">${E.money(o.salaire)}</span></button>`).join('')}${[['Formation',4],['Équipe première',6],['Salaire par mois',8]].map(([t,r])=>`<span class="criterion" style="grid-row:${r}">${t}</span>`).join('')}</div></div>`,
@@ -70,10 +94,10 @@ function season(){const q=s.saison,part=E.share(s),mine={nom:`${s.prenom} ${s.no
  const list=[...E.rivals(s,s.club).map(r=>({...r,force:r.niv})),mine].sort((a,b)=>b.force-a.force),[low,high]=E.potentialRange(s),axes=E.axesOf(s.pos);
  const box=s.phase?`<div class="pair four"><b>${q.m}</b><b>${goalsOf(q)}</b><b>${q.m?(q.notes/q.m).toFixed(2):'—'}</b><b>${ordinal(E.rankNow(s))}</b><span>M.</span><span>${goalsWord()}</span><span>Note</span><span>${esc(E.divOf(s,s.club).code)}</span></div>`
   :`<div class="pair"><span>Niveau</span>${starsOf(E.level(s))}<span>Potentiel</span>${starBar(low,high)}</div>`;
- return page(bar(s.phase?`Janvier ${s.an+1}`:`Août ${s.an}`),`${hero(s.club,'',`${bust(s.club)}<div class="who"><h1 data-fit="20">${esc(s.nom)}</h1><div class="line">${position(s.pos)}${crest(s.club)}<span class="cut">${name(s.club)}</span></div>${box}</div>`)}
+ return page(bar(s.phase?`Janvier ${s.an+1}`:`Août ${s.an}`),`${hero(s.club,'profile',`${bust(s.club)}<div class="who"><h1 data-fit="20">${esc(s.prenom)} ${esc(s.nom)}</h1><div class="line">${position(s.pos)}${crest(s.club)}<span class="cut">${name(s.club)}</span></div>${box}</div>`)}
  <div class="body"><h2 class="section-title"><span>Concurrence</span><span>${s.arret?`Blessé, ${s.arret} semaine${s.arret>1?'s':''}`:s.placard?.club===s.club?'Écarté':E.role(part)}</span></h2><div class="lines">${list.map((r,i)=>`<div class="line${r.own?' own strong':''}"><b>${i+1}</b><span class="cut">${esc(r.nom)}</span><span class="small${r.own?'':' muted'}">${s.an-r.ne} ans</span>${starsOf(r.niv)}</div>`).join('')}</div>
- <h2 class="section-title"><span>Relations</span></h2><div class="relations">${E.RELATIONS.map(k=>`<div class="line">${E.RELATION_NAMES[k]}${face(s.rel[k])}</div>`).join('')}</div>
- <h2 class="section-title"><span>Travail</span><span>${s.travail.length} / 2</span></h2><div class="work">${axes.map((t,i)=>`<button class="button" data-do="work" data-v="${i}" aria-pressed="${s.travail.includes(i)}">${t}${starBar(E.stars(s.axes[i]),E.stars(Math.max(s.axes[i],s.plafonds[i])))}</button>`).join('')}</div></div>`,
+ <h2 class="section-title"><span>Relations</span></h2><div class="relations">${E.RELATIONS.map(k=>`<div class="line">${E.RELATION_NAMES[k]}<meter min="0" max="100" value="${s.rel[k]}" aria-label="${E.RELATION_NAMES[k]}"></meter></div>`).join('')}</div>
+ <h2 class="section-title"><span>Travail</span><span>${s.travail.length} / 2</span></h2><div class="work">${axes.map((t,i)=>`<button class="button" data-do="work" data-v="${i}" aria-pressed="${s.travail.includes(i)}"><span>${icon('check')}${t}</span>${starBar(E.stars(s.axes[i]),E.stars(Math.max(s.axes[i],s.plafonds[i])))}</button>`).join('')}</div></div>`,
  `${s.phase&&s.prets?.length?'<button class="button" data-do="loans">Partir en prêt</button>':!s.phase&&E.staff(s).some(x=>x.libre)?'<button class="button" data-do="staff">Entourage</button>':''}${cta(!s.phase?'Jouer la saison':s.prets?.length?'Rester':'Jouer jusqu’en juin','play',s.travail.length<2)}`)}
 const staffSheet=()=>`<div class="life"><h2 class="page-title">Entourage</h2><div class="num"><b class="figure">${E.money(E.purse(s))}</b></div></div><div class="choices" style="padding:0">${E.staff(s).map(x=>`<button class="choice hire" data-do="hire" data-v="${x.id}"${x.libre?'':' disabled'}><span class="line"><b class="cut">${x.nom}</b><span class="${x.pris?'up':'strong'}">${x.pris?'Avec toi':E.money(x.prix)}</span></span><span class="small muted">${x.effet}</span></button>`).join('')}</div><div class="row"><button class="button" data-do="close">Fermer</button></div>`;
 const loansSheet=()=>`<h2 class="page-title">Partir en prêt</h2><div class="choices" style="padding:0">${s.prets.map(o=>`<button class="choice loan" data-do="lend" data-v="${o.id}"><span class="line">${crest(o.id)}<b class="cut">${name(o.id)}</b>${league(E.divOf(s,o.id))}</span><span class="hints"><i class="up">${E.role(o.part)}</i></span></button>`).join('')}</div><div class="row"><button class="button" data-do="close">Fermer</button></div>`;
@@ -90,12 +114,16 @@ const FRAMES={Famille:'close','Médecin':'close','Président':'wide','Directeur 
 const confetti=()=>`<div class="confetti" aria-hidden="true">${Array.from({length:36},(_,i)=>`<i style="--x:${(i*37)%100}%;--d:${(i*53%90)/50}s;--h:${i%3}"></i>`).join('')}</div>`;
 function dilemma(){const e=E.event(s),c=s.dilemme.c,done=s.dilemme.issue,rival=e.match?.(c);
  const side=(id,k)=>`<div class="versus ${k}">${crest(id)}<span>${name(id)}</span></div>`;
- const final=c.finale;return page(bar(final?`${final.slot==='tournoi'?'Juillet':'Mai'} ${final.an}`:s.phase?`Mars ${s.an+1}`:`Novembre ${s.an}`),`${hero(s.club,`scene ${rival?'':FRAMES[e.qui]||''}`,`${rival?side(s.club,'l'):''}${bust(s.club)}${rival?side(rival,'r'):''}${final&&done?.bien?confetti():''}`)}
- <div class="body"><div class="bubble his speech"><small>${e.qui} · <b>${esc(e.titre)}</b></small>${esc(e.texte(c,s))}</div>
- ${done?`<div class="bubble yours">${esc(done.choix)}</div><p class="figure">${esc(done.texte)}</p>${done.effets.length?hints(done.effets,true):''}`:`<div class="choices">${e.choix.map((x,i)=>`<button class="choice" data-do="answer" data-v="${i}"><b>${esc(x.t)}</b>${hints(previews(x))}</button>`).join('')}</div>`}</div>`,done?cta('Continuer','resume'):'')}
+ const final=c.finale,penalty=s.dilemme.id==='penalty';
+ const stage=penalty
+  ?`<div class="scene match"><div class="minute">90ᵉ minute</div>${side(s.club,'l')}<strong>${done?.bien?2:1} – 1</strong>${side(rival,'r')}</div>`
+  :hero(s.club,`scene ${rival?'':FRAMES[e.qui]||''}`,`${rival?side(s.club,'l'):''}${bust(s.club)}${rival?side(rival,'r'):''}${final&&done?.bien?confetti():''}`);
+ return page(bar(final?`${final.slot==='tournoi'?'Juillet':'Mai'} ${final.an}`:s.phase?`Mars ${s.an+1}`:`Novembre ${s.an}`),`${stage}
+ <div class="body"><div class="bubble his speech"><small>${e.qui}</small><h1>${esc(e.titre)}</h1>${esc(e.texte(c,s))}</div>
+ ${done?`<div class="bubble yours">${esc(done.choix)}</div><p class="figure">${esc(done.texte)}</p>${done.effets.length?hints(done.effets,true):''}`:`<div class="choices">${e.choix.map((x,i)=>`<button class="choice" data-do="answer" data-v="${i}"><b>${esc(x.t)}${icon('next')}</b>${hints(previews(x))}</button>`).join('')}</div>`}</div>`,done?cta('Continuer','resume'):'')}
 
 function curve(){const all=s.saisons,w=416,h=132,X=i=>42+i*(w-66)/Math.max(1,all.length-1),grade=v=>{const steps=[70,90,100,110,118,126,134,142,152,165,185];let i=0;while(i<9&&v>steps[i+1])i++;return Math.max(.3,Math.min(5,.5+i*.5+(v-steps[i])/(steps[i+1]-steps[i])*.5))},Y=v=>h-6-grade(v)*(h-18)/5,step=Math.ceil(all.length/7);
- return `<div class="curve-box"><svg viewBox="0 0 ${w} ${h+20}" role="img" aria-label="Niveau par saison">${[1,2,3,4,5].map(v=>{const y=h-6-v*(h-18)/5;return `<line x1="28" x2="${w}" y1="${y}" y2="${y}" stroke="var(--row-line)"/><text x="0" y="${y+4}">${v} ★</text>`}).join('')}
+ return `<div class="curve-box"><svg viewBox="0 0 ${w} ${h+20}" role="img" aria-label="Niveau par saison">${[1,2,3,4,5].map(v=>{const y=h-6-v*(h-18)/5;return `<line x1="28" x2="${w}" y1="${y}" y2="${y}" stroke="var(--row-line)"/><text x="0" y="${y+4}">${v}</text><path fill="var(--star)" transform="translate(11 ${y-6}) scale(.5)" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>`}).join('')}
  <polyline points="${all.map((q,i)=>`${X(i)},${Y(q.niv)}`).join(' ')}" fill="none" stroke="var(--muted)" stroke-width="2"/>${all.map((q,i)=>{const [field,,sash]=E.club(q.club).couleurs;return `<circle cx="${X(i)}" cy="${Y(q.niv)}" r="6" fill="${field}" stroke="${sash}" stroke-width="2.5"/>${(all.length-1-i)%step===0?`<text x="${X(i)}" y="${h+16}" text-anchor="middle">${q.age}</text>`:''}`}).join('')}</svg></div>`}
 function recap(){const q=s.saisons.at(-1),d=E.divOf(s,q.club),div=q.div,rows=[],pays=world.divisions.find(x=>x.id===div);
  rows.push(['Valeur',`<span class="muted">${E.money(q.val0)}</span> <b class="${q.val>=q.val0?'up':'down'}">${E.money(q.val)}</b>`]);
@@ -105,7 +133,7 @@ function recap(){const q=s.saisons.at(-1),d=E.divOf(s,q.club),div=q.div,rows=[],
  if(q.blesse>=8)rows.push(['Blessure',`<b class="down">${q.blesse} semaines</b>`]);
  if(q.sel)rows.push([q.premiere?'Première sélection':'Sélection',`<span class="line strong">${flag(E.nation(s.nation).drapeau)}${q.sel} M.${s.pos==='GB'?'':` · ${q.selb} but${q.selb>1?'s':''}`}</span>`]);
  if(q.tournoi)rows.push([q.tournoi[1],`<span class="line strong">${esc(q.tournoi[2])}<span class="comps">${comp(q.tournoi[0],q.tournoi[2]==='Vainqueur'?'won':'europe')}</span></span>`]);
- for(const id of (s.neufs||[]).slice(0,3))rows.push([`<span class="strong">${DEFIS[id][0]}</span>`,comp('★','won')]);
+ for(const id of (s.neufs||[]).slice(0,3))rows.push([`<span class="strong">${DEFIS[id][0]}</span>`,awardChip()]);
  const shown=q.gagnes.slice(0,2);
  return page(bar(`Juin ${q.an+1}`),`${hero(q.club,'recap',`<div class="who"><h1>${E.seasonName(q.an)}</h1><div class="line">${crest(q.club)}<span class="cut">${name(q.club)}</span></div>${shown.map(t=>`<div class="line">${trophyChip(t)}<span class="cut">${esc(t.nom)}</span></div>`).join('')}</div>${bust(q.club)}`)}
  <div class="body"><div class="figures"><div><b>${q.m}${q.m?`<sup class="starts">${q.t}</sup>`:''}</b><small>Matches</small></div><div><b>${goalsOf(q)}</b><small>${goalsWord()}</small></div><div><b>${s.pos==='GB'?q.blesse||0:q.p}</b><small>${s.pos==='GB'?'Sem. blessé':'Passes D.'}</small></div><div><b>${q.m?q.note.toFixed(2):'—'}</b><small>Note</small></div></div>
@@ -127,7 +155,9 @@ function agentSays(){const o=s.offres,left=s.contrat.fin-s.an,low=t=>E.role(t.pa
 function market(){const all=allOffers(),o=all[chosen]||all[0],n=s.offres.length,stay=o.id===s.club;
  return page(bar(`Juillet ${s.an}`),`<div class="body"><div class="heading"><h1 class="page-title">${['Aucune offre','Une offre','Deux offres','Trois offres'][n]}</h1>${E.canRetire(s)?'<button class="button" data-do="askRetire">Raccrocher</button>':''}</div>
  <div class="bubble his"><small>Agent</small>${esc(agentSays())}</div>
- <div class="offers" role="group" aria-label="Offres">${all.map(x=>`<button class="offer" data-do="choose" data-v="${all.indexOf(x)}" aria-pressed="${x===o}">${hero(x.id,'',`${crest(x.id)}<b class="cut">${name(x.id)}</b>${compsOf(x.id)}`)}<span class="facts"><b>${E.money(x.salaire)}</b><span class="strong cut">${E.role(x.part)}</span><span class="cut">${x.type==='pret'?'Prêt d’un an':x.pretA?`Prêté à ${name(x.pretA)}`:x.id===s.club?(x.prolonge?`Prolongé – ${x.fin}`:`Jusqu’en ${x.fin}`):`${s.an} – ${x.fin}`}</span></span></button>`).join('')}</div></div>`,
+ <div class="offers" role="group" aria-label="Offres">${all.map(x=>`<button class="offer" data-do="choose" data-v="${all.indexOf(x)}" aria-pressed="${x===o}">${crest(x.id)}<span class="club-info"><b class="cut">${name(x.id)}</b>${compsOf(x.id)}</span>
+ <span class="pay"><b>${E.money(x.salaire)}</b>par mois</span>
+ <span class="facts"><b>${E.role(x.part)}</b><span>${x.type==='pret'?'Prêt d’un an':x.pretA?`Prêté à ${name(x.pretA)}`:x.id===s.club?(x.prolonge?`Prolongé – ${x.fin}`:`Jusqu’en ${x.fin}`):`${s.an} – ${x.fin}`}</span>${icon('check')}</span></button>`).join('')}</div></div>`,
  `<button class="button" data-do="talk"${o.nego||(stay&&!o.prolonge)?' disabled':''}>Négocier</button>${cta(`${stay?(o.prolonge?'Prolonger à':'Rester à'):o.type==='pret'?'Rejoindre':'Signer à'} ${name(o.id)}`,'sign')}`)}
 function talks(o){const kinds=E.NEGOTIATION.filter(([k])=>k!=='pret'||o.preteur);return `<div class="line">${crest(o.id)}<h2 class="page-title cut">${name(o.id)}</h2></div><div class="choices" style="padding:0">${kinds.map(([k,t,d])=>`<button class="choice" data-do="negotiate" data-v="${k}"><b>${t}</b>${hints([[1,k==='salaire'?E.money(o.salaire*1.2):k==='prime'?E.money(o.salaire*6):k==='pret'?`${E.club(o.preteur).nom}, un an`:d],[-1,`Refus : ${E.odds(1-E.negotiationOdds(s,o,k))}`]])}</button>`).join('')}</div>`}
 
@@ -137,10 +167,10 @@ function trophyRows(){const groups=new Map();for(const t of s.trophees){const k=
  return groups.size?`<div class="trophies">${[...groups.values()].map(t=>`<div>${trophyChip(t)}<span class="cut">${esc(t.nom)}</span><span>${t.ans.length>3?`${t.ans.length} fois`:t.ans.join(', ')}</span></div>`).join('')}</div>`:''}
 function ending(){const lives=read(LIVES,[]),place=lives.filter(x=>x.score>s.score).length+1,main=[...E.spells(s)].sort((a,b)=>b.m-a.m).filter((x,i,l)=>l.findIndex(y=>y.club===x.club)===i).slice(0,5).sort((a,b)=>a.debut-b.debut),mid=(main.length-1)/2,won=s.defisVie||[],count=openGifts(),gift=Object.values(DONS).find(d=>d.seuil&&d.seuil<=count&&d.seuil>count-(s.defisFin||0));
  return page(bar(`Juin ${s.an}`,true),`<div class="shirts">${main.map((x,i)=>body(x.club,Math.abs(i-mid)<1?'mid':Math.abs(i-mid)<2?'near':'far',x.fin-s.ne)).join('')}</div>
- <div class="body"><div class="life"><div><h1 class="page-title cut">${esc(s.prenom)} ${esc(s.nom)}</h1><span class="muted">${lives.length>1?`${place===1?'La meilleure':`${place}e`} de tes ${lives.length} carrières`:'Ta première carrière'}</span></div><div class="num"><b class="big">${figure(s.score)}</b><br><span class="muted">points</span></div></div>
+ <div class="body"><div class="life"><div><h1 class="page-title cut">${esc(s.prenom)} ${esc(s.prenom)} ${esc(s.nom)}</h1><span class="muted">${lives.length>1?`${place===1?'La meilleure':`${place}e`} de tes ${lives.length} carrières`:'Ta première carrière'}</span></div><div class="num"><b class="big">${figure(s.score)}</b><br><span class="muted">points</span></div></div>
  ${s.destin?`<div class="fate"><div class="line"><b>${s.destin.nom}</b>${s.destin.neuf?comp('Nouveau','won'):''}</div><p>${esc(s.destin.texte)} ${esc(s.destin.apres)}</p></div>`:''}
  ${gift?`<div class="fate gift"><div class="line"><b>${gift.nom}</b>${comp('Don débloqué','won')}</div><p>${gift.plus}. ${gift.moins}.</p></div>`:''}
- ${won.length?`<h2 class="section-title"><span>Défis réussis</span><span>${count} / ${Object.keys(DEFIS).length}</span></h2><div class="lines">${won.map(id=>`<div class="line"><span class="cut strong">${DEFIS[id][0]}</span>${comp('★','won')}</div>`).join('')}</div>`:''}
+ ${won.length?`<h2 class="section-title"><span>Défis réussis</span><span>${count} / ${Object.keys(DEFIS).length}</span></h2><div class="lines">${won.map(id=>`<div class="line"><span class="cut strong">${DEFIS[id][0]}</span>${awardChip()}</div>`).join('')}</div>`:''}
  <h2 class="section-title"><span>Carrière</span></h2>${spellRows()}${trophyRows()}</div>`,
  `<button class="button" data-do="collection">Collection</button>${cta('Nouvelle carrière','restart')}`)}
 
@@ -151,7 +181,7 @@ const goals=()=>{const list=s.finie||!s.saisons.length?[]:E.proches(s,legend().d
 // La collection : ce que toutes les vies ont laissé.
 let shelf='defis';
 function collectionSheet(){const l=legend(),lives=read(LIVES,[]).sort((a,b)=>b.score-a.score),tabs=[['defis','Défis',`${Object.keys(l.defis).length} / ${Object.keys(DEFIS).length}`],['destins','Destins',`${Object.keys(l.destins).length} / ${Object.keys(DESTINS).length}`],['dons','Dons',`${Object.values(DONS).filter(d=>(d.seuil||0)<=openGifts()).length} / ${Object.keys(DONS).length}`],['vies','Vies',lives.length]];
- const rows={defis:()=>Object.entries(DEFIS).sort((a,b)=>!!l.defis[a[0]]-!!l.defis[b[0]]).map(([id,[nom]])=>`<div class="line"><span class="cut ${l.defis[id]?'muted':'strong'}">${nom}</span>${l.defis[id]?comp('★','won'):'<span></span>'}</div>`),
+ const rows={defis:()=>Object.entries(DEFIS).sort((a,b)=>!!l.defis[a[0]]-!!l.defis[b[0]]).map(([id,[nom]])=>`<div class="line"><span class="cut ${l.defis[id]?'muted':'strong'}">${nom}</span>${l.defis[id]?awardChip():'<span></span>'}</div>`),
   destins:()=>{const known=Object.entries(DESTINS).filter(([id])=>l.destins[id]),left=Object.keys(DESTINS).length-known.length;return [...known.map(([id,[nom]])=>`<div class="line"><span class="cut strong">${nom}</span><span class="muted">${l.destins[id]>1?`${l.destins[id]} fois`:''}</span></div>`),left?`<div class="line"><span class="muted">${left} à découvrir</span></div>`:'']},
   dons:()=>Object.values(DONS).map(d=>{const open=(d.seuil||0)<=openGifts();return `<div class="line tall"><span><span class="${open?'strong':'muted'}">${d.nom}</span><br><span class="small muted">${d.plus}</span></span><span class="muted">${open?'':`${d.seuil} défis`}</span></div>`}),
   vies:()=>lives.slice(0,30).map((x,i)=>`<div class="line"><b>${i+1}</b>${position(x.pos)}<span class="cut strong">${esc(x.nom)}</span><span class="small muted cut">${x.destin||`${x.m} M.`}</span><b class="strong">${figure(x.score)}</b></div>`)}[shelf]();
@@ -162,7 +192,7 @@ const SCREENS={club:firstClub,saison:season,dilemme:dilemma,bilan:recap,mercato:
 function fit(root){for(const el of root.querySelectorAll('[data-fit]')){const least=+el.dataset.fit;let size=parseFloat(getComputedStyle(el).fontSize);while(el.scrollWidth>el.clientWidth&&size>least)el.style.fontSize=`${--size}px`}}
 let last='';
 function draw(){const key=s?`${s.step}${s.an}${s.phase}${s.dilemme?.id||''}`:`creation${draft?.etape||0}`,old=app.querySelector('.view'),top=old?.scrollTop||0;
- app.innerHTML=s?SCREENS[s.step]():creation();hydrate(app);fit(app);const view=app.querySelector('.view');
+ app.dataset.step=s?.step||'creation';app.innerHTML=s?SCREENS[s.step]():creation();hydrate(app);fit(app);const view=app.querySelector('.view');
  if(key===last){view.style.animation='none';view.scrollTop=top}last=key;
  if(s&&s.step==='dilemme'&&s.dilemme.issue)view.scrollTop=view.scrollHeight}
 // Les défis se gagnent au bilan de chaque saison, et les derniers à la retraite.
@@ -177,6 +207,14 @@ const best=()=>{const all=allOffers();chosen=s.step==='mercato'?all.reduce((b,o,
 
 const keepNames=()=>{for(const k of ['prenom','nom']){const v=document.getElementById(k)?.value.trim();if(v&&v!==draft[k]){draft[k]=v;draft.sien=true}}};
 const ACTIONS={
+ current(){app.querySelector('.view').scrollTop=0},
+ theme(){
+  const light=!document.documentElement.classList.contains('light');
+  applyTheme(light);write(THEME,light?'light':'dark');
+  const button=app.querySelector('[data-do="theme"]');
+  button.outerHTML=themeButton();
+  app.querySelector('[data-do="theme"]').focus({preventScroll:true});
+ },
  nation:v=>{keepNames();const fresh=newDraft(v,draft.pos,draft.look);draft=draft.sien?{...draft,nation:v,club:fresh.club}:fresh;draw()},
  position:v=>{keepNames();draft.pos=v;draw()},
  step(){keepNames();draft.etape++;if(draft.etape===2)draft.dons=E.gifts(draft.pos,openGifts());draw()},
@@ -206,7 +244,7 @@ const ACTIONS={
 let busy=-1e3;
 document.addEventListener('click',e=>{if(e.target===sheet)return sheet.close();const b=e.target.closest('[data-do]');if(!b||b.disabled)return;
  // Deux appuis trop proches ne valent qu'un : l'écran a changé sous le doigt.
- const quick=/^(work|choose|nation|position|look|shelf|close|career|collection|staff|talk|loans|askRetire|askQuit)$/.test(b.dataset.do);if(!quick&&performance.now()-busy<350)return;if(!quick)busy=performance.now();ACTIONS[b.dataset.do](b.dataset.v)});
+ const quick=/^(theme|current|work|choose|nation|position|look|shelf|close|career|collection|staff|talk|loans|askRetire|askQuit)$/.test(b.dataset.do);if(!quick&&performance.now()-busy<350)return;if(!quick)busy=performance.now();ACTIONS[b.dataset.do](b.dataset.v)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;if(!s){keepNames();draw()}});
 
 let world;
