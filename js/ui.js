@@ -1,7 +1,7 @@
 // Les écrans. Chacun est une fonction de l'état ; chaque geste change l'état, le garde, puis redessine.
 import * as E from './engine.js';
 const app=document.getElementById('app'),sheet=document.getElementById('sheet');
-const GAME='carriere:partie',LIVES='carriere:vies';
+const GAME='carriere:partie',LIVES='carriere:vies',SEEN='carriere:vus';
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const read=(key,none)=>{try{return JSON.parse(localStorage.getItem(key))??none}catch{return none}};
 const write=(key,x)=>{try{x===null?localStorage.removeItem(key):localStorage.setItem(key,JSON.stringify(x))}catch{}};
@@ -59,20 +59,23 @@ function season(){const q=s.saison,part=E.share(s),mine={nom:`${s.prenom} ${s.no
  const box=s.phase?`<div class="pair four"><b>${q.m}</b><b>${goalsOf(q)}</b><b>${q.m?(q.notes/q.m).toFixed(2):'—'}</b><b>${ordinal(E.rankNow(s))}</b><span>M.</span><span>${goalsWord()}</span><span>Note</span><span>${esc(E.divOf(s,s.club).code)}</span></div>`
   :`<div class="pair"><span>Niveau</span>${starsOf(E.level(s))}<span>Potentiel</span>${starBar(low,high)}</div>`;
  return page(bar(s.phase?`Janvier ${s.an+1}`:`Août ${s.an}`),`${hero(s.club,'',`${bust(s.club)}<div class="who"><h1 data-fit="20">${esc(s.nom)}</h1><div class="line">${position(s.pos)}${crest(s.club)}<span class="cut">${name(s.club)}</span></div>${box}</div>`)}
- <div class="body"><h2 class="section-title"><span>Concurrence</span><span>${E.role(part)}</span></h2><div class="lines">${list.map((r,i)=>`<div class="line${r.own?' own strong':''}"><b>${i+1}</b><span class="cut">${esc(r.nom)}</span><span class="small${r.own?'':' muted'}">${s.an-r.ne} ans</span>${starsOf(r.niv)}</div>`).join('')}</div>
+ <div class="body"><h2 class="section-title"><span>Concurrence</span><span>${s.arret?`Blessé, ${s.arret} semaine${s.arret>1?'s':''}`:s.placard?.club===s.club?'Écarté':E.role(part)}</span></h2><div class="lines">${list.map((r,i)=>`<div class="line${r.own?' own strong':''}"><b>${i+1}</b><span class="cut">${esc(r.nom)}</span><span class="small${r.own?'':' muted'}">${s.an-r.ne} ans</span>${starsOf(r.niv)}</div>`).join('')}</div>
  <h2 class="section-title"><span>Relations</span></h2><div class="relations">${E.RELATIONS.map(k=>`<div class="line">${E.RELATION_NAMES[k]}${face(s.rel[k])}</div>`).join('')}</div>
  <h2 class="section-title"><span>Travail</span><span>${s.travail.length} / 2</span></h2><div class="work">${axes.map((t,i)=>`<button class="button" data-do="work" data-v="${i}" aria-pressed="${s.travail.includes(i)}">${t}${starBar(E.stars(s.axes[i]),E.stars(Math.max(s.axes[i],s.plafonds[i])))}</button>`).join('')}</div></div>`,
- cta(s.phase?'Jouer jusqu’en juin':'Jouer jusqu’à Noël','play',s.travail.length<2))}
+ `${s.phase&&s.prets?.length?'<button class="button" data-do="loans">Partir en prêt</button>':''}${cta(!s.phase?'Jouer la saison':s.prets?.length?'Rester':'Jouer jusqu’en juin','play',s.travail.length<2)}`)}
+const loansSheet=()=>`<h2 class="page-title">Partir en prêt</h2><div class="choices" style="padding:0">${s.prets.map(o=>`<button class="choice loan" data-do="lend" data-v="${o.id}"><span class="line">${crest(o.id)}<b class="cut">${name(o.id)}</b>${league(E.divOf(s,o.id))}</span><span class="hints"><i class="up">${E.role(o.part)}</i></span></button>`).join('')}</div><div class="row"><button class="button" data-do="close">Fermer</button></div>`;
 
 // Ce que l'on sait d'un choix : ce qu'il donne s'il tourne bien, et la chance qu'il tourne mal.
 const LABELS={0:'',coach:'Entraîneur',vest:'Vestiaire',fans:'Supporters',agent:'Agent',fame:'Notoriété'};
 function previews(choice){const fx=choice.ok[1]||{},out=[];for(const k of ['coach','vest','fans','agent','fame'])if(fx[k])out.push([fx[k],LABELS[k]]);
- if(fx.axe)for(const [i,by] of Object.entries(fx.axe))out.push([by,E.axesOf(s.pos)[i]]);if(fx.mois)out.push([fx.mois,'Argent']);if(fx.paie)out.push([fx.paie-1,'Salaire']);if(fx.promesse||fx.pret)out.push([fx.promesse||1,'Temps de jeu']);if(fx.arret)out.push([-1,`${fx.arret} semaines d’arrêt`]);if(fx.frag)out.push([-fx.frag,'Santé']);if(fx.but)out.push([1,'But']);
+ if(fx.axe)for(const [i,by] of Object.entries(fx.axe))out.push([by,E.axesOf(s.pos)[i]]);if(fx.mois)out.push([fx.mois,'Argent']);if(fx.paie)out.push([fx.paie-1,'Salaire']);if(fx.promesse||fx.pret)out.push([fx.promesse||1,'Temps de jeu']);if(fx.placard)out.push([-1,'Temps de jeu']);if(fx.libre)out.push([-1,'Libre en juin']);if(fx.arret)out.push([-1,`${fx.arret} semaines d’arrêt`]);if(fx.frag)out.push([-fx.frag,'Santé']);if(fx.but||fx.butsPlus)out.push([1,fx.but?'But':'Buts']);if(fx.elan)out.push([fx.elan,'Équipe']);if(fx.nation)out.push([1,E.nation(s.dilemme.c.pays).nom]);if(fx.selection&&!fx.nation)out.push([1,'Sélection']);
  out.sort((a,b)=>(b[0]>0)-(a[0]>0));if(choice.ko)out.push([-1,`${choice.risque} : ${E.odds(1-E.chance(s,choice))}`]);return out.slice(0,4)}
+// Le cadrage suit l'intimité de la scène : de près pour les proches, de loin dans un bureau.
+const FRAMES={Famille:'close','Médecin':'close','Président':'wide','Directeur sportif':'wide',Agent:'wide',Journaliste:'left',Supporters:'left'};
 function dilemma(){const e=E.event(s),c=s.dilemme.c,done=s.dilemme.issue,rival=e.match?.(c);
  const side=(id,k)=>`<div class="versus ${k}">${crest(id)}<span>${name(id)}</span></div>`;
- return page(bar(s.phase?`Mars ${s.an+1}`:`Novembre ${s.an}`),`${hero(s.club,'scene',`${rival?side(s.club,'l'):''}${bust(s.club)}${rival?side(rival,'r'):''}`)}
- <div class="body"><div class="bubble his speech"><small>${e.qui} · <b>${esc(e.titre)}</b></small>${esc(e.texte(c))}</div>
+ return page(bar(s.phase?`Mars ${s.an+1}`:`Novembre ${s.an}`),`${hero(s.club,`scene ${rival?'':FRAMES[e.qui]||''}`,`${rival?side(s.club,'l'):''}${bust(s.club)}${rival?side(rival,'r'):''}`)}
+ <div class="body"><div class="bubble his speech"><small>${e.qui} · <b>${esc(e.titre)}</b></small>${esc(e.texte(c,s))}</div>
  ${done?`<div class="bubble yours">${esc(done.choix)}</div><p class="figure">${esc(done.texte)}</p>${done.effets.length?hints(done.effets,true):''}`:`<div class="choices">${e.choix.map((x,i)=>`<button class="choice" data-do="answer" data-v="${i}"><b>${esc(x.t)}</b>${hints(previews(x))}</button>`).join('')}</div>`}</div>`,done?cta('Continuer','resume'):'')}
 
 function curve(){const all=s.saisons,w=416,h=132,X=i=>42+i*(w-66)/Math.max(1,all.length-1),grade=v=>{const steps=[70,90,100,110,118,126,134,142,152,165,185];let i=0;while(i<9&&v>steps[i+1])i++;return Math.max(.3,Math.min(5,.5+i*.5+(v-steps[i])/(steps[i+1]-steps[i])*.5))},Y=v=>h-6-grade(v)*(h-18)/5,step=Math.ceil(all.length/7);
@@ -83,6 +86,7 @@ function recap(){const q=s.saisons.at(-1),d=E.divOf(s,q.club),div=q.div,rows=[],
  rows.push([q.monte?'Championnat · montée':q.descend?'Championnat · descente':'Championnat',`<span class="line strong">${ordinal(q.rang)}${league(pays)}</span>`]);
  rows.push(['Coupe',`<span class="line strong">${esc(q.coupe[2])}<span class="comps">${comp(q.coupe[0],q.coupe[2]==='Vainqueur'?'won':'cup')}</span></span>`]);
  if(q.europe)rows.push(['Europe',`<span class="line strong">${esc(q.europe[2])}<span class="comps">${comp(q.europe[0],q.europe[2]==='Vainqueur'?'won':'europe')}</span></span>`]);
+ if(q.blesse>=8)rows.push(['Blessure',`<b class="down">${q.blesse} semaines</b>`]);
  if(q.sel)rows.push([q.premiere?'Première sélection':'Sélection',`<span class="line strong">${flag(E.nation(s.nation).drapeau)}${q.sel} M.${s.pos==='GB'?'':` · ${q.selb} but${q.selb>1?'s':''}`}</span>`]);
  if(q.tournoi)rows.push([q.tournoi[1],`<span class="line strong">${esc(q.tournoi[2])}<span class="comps">${comp(q.tournoi[0],q.tournoi[2]==='Vainqueur'?'won':'europe')}</span></span>`]);
  const shown=q.gagnes.slice(0,2);
@@ -94,8 +98,10 @@ function recap(){const q=s.saisons.at(-1),d=E.divOf(s,q.club),div=q.div,rows=[],
 const allOffers=()=>[...s.offres,...(s.reste?[s.reste]:[])];
 function agentSays(){const o=s.offres,left=s.contrat.fin-s.an,low=t=>E.role(t.part).toLowerCase();
  if(!o.length)return 'Personne n’a appelé cet été. On se remet au travail.';
+ const big=o.find(x=>x.preteur&&!x.nego);if(big)return `${E.club(big.id).nom} te veut, mais tu y serais barré. Demande à être prêté d’abord.`;
  const loan=o.find(x=>x.type==='pret');if(loan)return `Va jouer un an à ${E.club(loan.id).nom}. Ici, tu regarderais les autres.`;
  if(!s.reste)return 'Ton club ne prolonge pas. Il faut partir.';
+ if(s.placard?.club===s.club)return 'Cet entraîneur ne changera pas d’avis. Pars, tant qu’on te veut ailleurs.';
  const rich=[...allOffers()].sort((a,b)=>b.salaire-a.salaire)[0],plays=[...allOffers()].sort((a,b)=>b.part-a.part)[0];
  if(rich.id!==plays.id&&E.role(rich.part)!==E.role(plays.part))return `${E.club(rich.id).nom} paie le mieux, mais tu y serais ${low(rich)==='en balance'?'en balance':low(rich)==='réserve'?'en réserve':low(rich)}.`;
  if(left<=0)return 'Ton contrat est fini. Tu es libre de choisir.';
@@ -104,11 +110,11 @@ function agentSays(){const o=s.offres,left=s.contrat.fin-s.an,low=t=>E.role(t.pa
 function market(){const all=allOffers(),o=all[chosen]||all[0],n=s.offres.length,stay=o.id===s.club;
  return page(bar(`Juillet ${s.an}`),`<div class="body"><div class="heading"><h1 class="page-title">${['Aucune offre','Une offre','Deux offres','Trois offres'][n]}</h1>${E.canRetire(s)?'<button class="button" data-do="askRetire">Raccrocher</button>':''}</div>
  <div class="bubble his"><small>Agent</small>${esc(agentSays())}</div>
- <div class="offers" role="group" aria-label="Offres">${all.map(x=>`<button class="offer" data-do="choose" data-v="${all.indexOf(x)}" aria-pressed="${x===o}">${hero(x.id,'',`${crest(x.id)}<b class="cut">${name(x.id)}</b>${compsOf(x.id)}`)}<span class="facts"><b>${E.money(x.salaire)}</b><span class="strong cut">${E.role(x.part)}</span><span>${x.type==='pret'?'Prêt d’un an':x.id===s.club?(x.prolonge?`Prolongé – ${x.fin}`:`Jusqu’en ${x.fin}`):`${s.an} – ${x.fin}`}</span></span></button>`).join('')}</div></div>`,
+ <div class="offers" role="group" aria-label="Offres">${all.map(x=>`<button class="offer" data-do="choose" data-v="${all.indexOf(x)}" aria-pressed="${x===o}">${hero(x.id,'',`${crest(x.id)}<b class="cut">${name(x.id)}</b>${compsOf(x.id)}`)}<span class="facts"><b>${E.money(x.salaire)}</b><span class="strong cut">${E.role(x.part)}</span><span class="cut">${x.type==='pret'?'Prêt d’un an':x.pretA?`Prêté à ${name(x.pretA)}`:x.id===s.club?(x.prolonge?`Prolongé – ${x.fin}`:`Jusqu’en ${x.fin}`):`${s.an} – ${x.fin}`}</span></span></button>`).join('')}</div></div>`,
  `<button class="button" data-do="talk"${o.nego||(stay&&!o.prolonge)?' disabled':''}>Négocier</button>${cta(`${stay?(o.prolonge?'Prolonger à':'Rester à'):o.type==='pret'?'Rejoindre':'Signer à'} ${name(o.id)}`,'sign')}`)}
-function talks(o){const kinds=E.NEGOTIATION;return `<div class="line">${crest(o.id)}<h2 class="page-title cut">${name(o.id)}</h2></div><div class="choices" style="padding:0">${kinds.map(([k,t,d])=>`<button class="choice" data-do="negotiate" data-v="${k}"><b>${t}</b>${hints([[1,k==='salaire'?E.money(o.salaire*1.2):k==='prime'?E.money(o.salaire*6):d],[-1,`Refus : ${E.odds(1-E.negotiationOdds(s,o,k))}`]])}</button>`).join('')}</div>`}
+function talks(o){const kinds=E.NEGOTIATION.filter(([k])=>k!=='pret'||o.preteur);return `<div class="line">${crest(o.id)}<h2 class="page-title cut">${name(o.id)}</h2></div><div class="choices" style="padding:0">${kinds.map(([k,t,d])=>`<button class="choice" data-do="negotiate" data-v="${k}"><b>${t}</b>${hints([[1,k==='salaire'?E.money(o.salaire*1.2):k==='prime'?E.money(o.salaire*6):k==='pret'?`${E.club(o.preteur).nom}, un an`:d],[-1,`Refus : ${E.odds(1-E.negotiationOdds(s,o,k))}`]])}</button>`).join('')}</div>`}
 
-const spellRows=()=>`<div><div class="total head"><span></span><span>M.</span><span>${s.pos==='GB'?'0 but':'Buts'}</span></div>${E.spells(s).map(x=>`<div class="total"><span>${crest(x.club)}<b class="strong cut">${name(x.club)}</b><small>${x.debut} – ${x.fin}</small></span><span>${x.m}</span><span>${goalsOf(x)}</span></div>`).join('')}
+const spellRows=()=>`<div><div class="total head"><span></span><span>M.</span><span>${s.pos==='GB'?'0 but':'Buts'}</span></div>${E.spells(s).map(x=>`<div class="total"><span>${crest(x.club)}<b class="strong cut">${name(x.club)}</b><small>${x.debut} – ${x.fin}${x.pret?' · prêt':''}</small></span><span>${x.m}</span><span>${goalsOf(x)}</span></div>`).join('')}
  <div class="total sum"><span>Clubs</span><span>${s.saisons.reduce((n,q)=>n+q.m,0)}</span><span>${s.saisons.reduce((n,q)=>n+goalsOf(q),0)}</span></div>${s.sel.m?`<div class="total"><span>${flag(E.nation(s.nation).drapeau)}<b class="strong">${esc(E.nation(s.nation).nom)}</b></span><span>${s.sel.m}</span><span>${s.pos==='GB'?'':s.sel.b}</span></div>`:''}</div>`;
 function trophyRows(){const groups=new Map();for(const t of s.trophees){const k=t.nom;groups.has(k)?groups.get(k).ans.push(t.an):groups.set(k,{...t,ans:[t.an]})}
  return groups.size?`<div class="trophies">${[...groups.values()].map(t=>`<div>${trophyChip(t)}<span class="cut">${esc(t.nom)}</span><span>${t.ans.length>3?`${t.ans.length} fois`:t.ans.join(', ')}</span></div>`).join('')}</div>`:''}
@@ -131,14 +137,17 @@ function draw(){const key=s?`${s.step}${s.an}${s.phase}${s.dilemme?.id||''}`:'cr
  if(key===last){view.style.animation='none';view.scrollTop=top}last=key;
  if(s&&s.step==='dilemme'&&s.dilemme.issue)view.scrollTop=view.scrollHeight}
 const commit=()=>{write(GAME,s);draw()};
-function finish(){if(s.step!=='fin'||s.rangee)return;s.rangee=true;const lives=read(LIVES,[]);lives.push({nom:`${s.prenom} ${s.nom}`,pos:s.pos,score:s.score,m:s.saisons.reduce((n,q)=>n+q.m,0),fin:s.an,trophees:s.trophees.length});write(LIVES,lives.sort((a,b)=>b.score-a.score).slice(0,100))}
+function finish(){if(s.step!=='fin'||s.rangee)return;s.rangee=true;remember();const lives=read(LIVES,[]);lives.push({nom:`${s.prenom} ${s.nom}`,pos:s.pos,score:s.score,m:s.saisons.reduce((n,q)=>n+q.m,0),fin:s.an,trophees:s.trophees.length});write(LIVES,lives.sort((a,b)=>b.score-a.score).slice(0,100))}
+// Les dilemmes des trois dernières vies, pour que la suivante en raconte d'autres.
+const remember=()=>write(SEEN,[Object.keys(s.vus),...read(SEEN,[])].slice(0,3));
+const seenBefore=()=>{const out={};read(SEEN,[]).forEach((ids,i)=>ids.forEach(id=>out[id]??=i+1));return out};
 const best=()=>{const all=allOffers();chosen=s.step==='mercato'?all.reduce((b,o,i)=>Math.min(o.part,.7)*70+E.strength(s,o.id)*.4>Math.min(all[b].part,.7)*70+E.strength(s,all[b].id)*.4?i:b,0):0};
 
 const keepNames=()=>{for(const k of ['prenom','nom']){const v=document.getElementById(k)?.value.trim();if(v&&v!==draft[k]){draft[k]=v;draft.sien=true}}};
 const ACTIONS={
  nation:v=>{keepNames();draft=draft.sien?{...draft,nation:v}:newDraft(v,draft.pos);draw()},
  position:v=>{keepNames();draft.pos=v;draw()},
- begin(){keepNames();s=E.create(draft);draft=null;chosen=0;navigator.storage?.persist?.();commit()},
+ begin(){keepNames();s=E.create({...draft,deja:seenBefore()});draft=null;chosen=0;navigator.storage?.persist?.();commit()},
  choose:v=>{chosen=+v;draw()},
  academy(){E.signAcademy(s,chosen);commit()},
  work:v=>{E.toggleWork(s,+v);commit()},
@@ -146,21 +155,23 @@ const ACTIONS={
  answer:v=>{E.answer(s,+v);commit()},
  resume(){E.resume(s);commit()},
  summer(){E.toSummer(s);finish();best();commit()},
+ loans(){show(loansSheet())},
+ lend(v){sheet.close();E.lend(s,+v);commit()},
  sign(){E.sign(s,allOffers()[chosen]);commit()},
  talk(){show(talks(allOffers()[chosen]))},
- negotiate(v){const o=allOffers()[chosen],ok=E.negotiate(s,o,v);write(GAME,s);draw();const good={salaire:`Accordé : ${E.money(o.salaire)} par mois.`,jeu:'L’entraîneur te donne sa parole : tu joueras.',prime:`${E.money(o.salaire*6)} le jour de la signature.`};
+ negotiate(v){const o=allOffers()[chosen],ok=E.negotiate(s,o,v);write(GAME,s);draw();const good={salaire:`Accordé : ${E.money(o.salaire)} par mois.`,jeu:'L’entraîneur te donne sa parole : tu joueras.',prime:`${E.money(o.salaire*6)} le jour de la signature.`,pret:o.pretA?`Tu signes, et tu pars jouer un an à ${name(o.pretA)}.`:''};
   show(`<div class="line">${crest(o.id)}<h2 class="page-title cut">${name(o.id)}</h2></div><p class="figure">${ok?good[v]:'Non. L’offre tient toujours, mais tu as agacé l’entraîneur.'}</p><div class="row">${cta('Continuer','close')}</div>`)},
  career(){show(careerSheet())},lives(){show(livesSheet())},close(){sheet.close()},
  askRetire(){show(confirmSheet('Mettre fin à ta carrière ?','Raccrocher','retire'))},
  retire(){sheet.close();E.retire(s);finish();commit()},
  askQuit(){show(confirmSheet('Abandonner cette carrière ? Elle sera perdue.','Abandonner','restart'))},
- restart(){if(sheet.open)sheet.close();s=null;draft=null;write(GAME,null);draw()},
+ restart(){if(sheet.open)sheet.close();if(s&&!s.finie)remember();s=null;draft=null;write(GAME,null);draw()},
  async install(){const p=installer;installer=null;await p.prompt();draw()},
 };
 let busy=-1e3;
 document.addEventListener('click',e=>{if(e.target===sheet)return sheet.close();const b=e.target.closest('[data-do]');if(!b||b.disabled)return;
  // Deux appuis trop proches ne valent qu'un : l'écran a changé sous le doigt.
- const quick=/^(work|choose|nation|position|close|career|lives|talk|askRetire|askQuit)$/.test(b.dataset.do);if(!quick&&performance.now()-busy<350)return;if(!quick)busy=performance.now();ACTIONS[b.dataset.do](b.dataset.v)});
+ const quick=/^(work|choose|nation|position|close|career|lives|talk|loans|askRetire|askQuit)$/.test(b.dataset.do);if(!quick&&performance.now()-busy<350)return;if(!quick)busy=performance.now();ACTIONS[b.dataset.do](b.dataset.v)});
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;if(!s){keepNames();draw()}});
 
 let world;

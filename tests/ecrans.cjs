@@ -21,10 +21,10 @@ const [width,height,shots]=[+process.argv[2]||448,+process.argv[3]||865,process.
  const life=async()=>{for(let guard=0;guard<500;guard++){const s=await step(),k=!s?'creation':s.step==='saison'?`saison${s.phase}`:s.step==='dilemme'&&s.dilemme.issue?'consequence':s.step;await check(k);
    if(k==='fin')return s;if(guard%25===12){const text=()=>p.evaluate(()=>document.getElementById('app').innerText),before=await text();await p.reload();await p.waitForSelector('.view');if(k!=='mercato'&&await text()!==before)errors.push('reprise différente : '+k)}await p.waitForTimeout(35);
    if(k==='creation'){await p.tap(`[data-v=${pos}]`);await p.tap('[data-do=begin]')}else if(k==='club')await act('[data-do=choose]').then(()=>p.tap('[data-do=academy]'));
-   else if(k.startsWith('saison')){if(guard%9===0){await p.tap('[data-do=career]');await check('volet');await p.tap('#sheet [data-do=close]')}await p.tap('[data-do=play]')}
+   else if(k.startsWith('saison')){if(s.phase&&s.prets.length&&Math.random()<.6){await p.tap('[data-do=loans]');await check('prets');await act('[data-do=lend]');await p.waitForTimeout(40);if(!(await step()).pret)errors.push('prêt non pris')}if(guard%9===0){await p.tap('[data-do=career]');await check('volet');await p.tap('#sheet [data-do=close]')}await p.tap('[data-do=play]')}
    else if(k==='dilemme')await act('[data-do=answer]');else if(k==='consequence')await p.tap('[data-do=resume]');else if(k==='bilan')await p.tap('[data-do=summer]');
    else if(k==='mercato'){const a=s.an-s.ne;if(a>=36){await p.tap('[data-do=askRetire]');await check('raccrocher');await p.tap('[data-do=retire]');continue}
-    if(await p.locator('[data-do=talk]:enabled').count()&&guard%2){await p.tap('[data-do=talk]');await check('negociation');await act('[data-do=negotiate]');await check('reponse');await p.tap('#sheet [data-do=close]')}
+    if(await p.locator('[data-do=talk]:enabled').count()&&guard%2){await p.tap('[data-do=talk]');await check('negociation');await act(await p.locator('[data-v=pret]').count()?'[data-v=pret]':'[data-do=negotiate]');await check('reponse');await p.tap('#sheet [data-do=close]')}
     await p.waitForTimeout(35);await p.tap('[data-do=sign]')}}throw Error('vie sans fin')};
  const one=await life();console.log(`${width}×${height} en ligne :`,one.saisons.length,'saisons,',one.score,'points');
  await p.evaluate(()=>navigator.serviceWorker.ready);await p.waitForFunction(async()=>{const k=(await caches.keys())[0];return k&&(await (await caches.open(k)).keys()).length>40},null,{timeout:20000});

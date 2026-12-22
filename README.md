@@ -39,4 +39,5 @@ La partie et les carrières passées sont dans le stockage du navigateur : effac
 - `node tests/simulate.mjs 150 hasard` : 150 vies au hasard ; aucune ne se bloque, tous les dilemmes sortent.
 - `node tests/simulate.mjs 150 sense` : les mêmes avec des choix réfléchis, qui doivent rapporter nettement plus.
 - `node tests/ecrans.cjs 448 865` : une vie jouée au doigt dans Chromium, puis une autre sans réseau (demande Playwright).
+- `node tests/dilemmes.cjs 800` : chaque dilemme et chacune de ses issues tiennent à l'écran sans défiler.
 - `node tools/build_sw.mjs --verifie` : la liste des fichiers hors ligne est à jour.

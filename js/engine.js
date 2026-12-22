@@ -72,14 +72,15 @@ const median=(s,div)=>remember(`m${s.graine}|${div}|${s.an}`,()=>{const f=divClu
 // Le temps de jeu : son niveau, et ce que l'entraîneur pense de lui, contre le concurrent à dépasser.
 export function share(s,id=s.club,{coach=id===s.club?s.rel.coach:55,promise=id===s.club?s.promesse:0,an=s.an}={}){
  const target=rivals(s,id,s.pos,an)[(SLOTS[s.pos]||1)-1].niv;
- return .04+.92*logistic((level(s)+(coach-50)*.16+promise-target)/6.5)}
+ return .04+.92*logistic((level(s)+(coach-50)*.16+promise-(s.placard?.club===id?13:0)-target)/6.5)}
 export const role=part=>part>=.66?'Titulaire':part>=.42?'En balance':part>=.2?'Remplaçant':'Réserve';
 export function wage(s,id,part=share(s,id)){const l=level(s),base=curve(W.salaires,l+(part>.66?3:0))*clamp(Math.exp((strength(s,id)-l)/55),.6,1.9)*(divOf(s,id).pays==='SA'?3.5:1);return twoDigits(age(s)<=17?1400*Math.exp((strength(s,id)-105)/38):Math.max(1200,base))}
 
 // Une vie qui commence.
-export function create({prenom,nom,nation:code,pos,seed=Math.floor(Math.random()*2**31)}){
+// `deja` : pour chaque dilemme, le nombre de vies écoulées depuis qu'on l'a vu.
+export function create({prenom,nom,nation:code,pos,deja={},seed=Math.floor(Math.random()*2**31)}){
  const s={v:1,graine:seed,rng:seed,prenom,nom,nation:code,pos,an:FIRST_YEAR,ne:FIRST_YEAR-16,phase:0,step:'club',club:null,axes:[],plafonds:[],rel:{coach:55,vest:50,fans:50,agent:60},fame:3,frag:0,usure:0,
-  contrat:null,pret:null,promesse:0,travail:[0,3],moves:{},europe:{},saison:null,saisons:[],trophees:[],sel:{m:0,b:0,an:null},gains:0,vus:{},suites:[],drapeaux:{},dilemme:null,offres:[],pic:0};
+  contrat:null,pret:null,promesse:0,travail:[0,3],moves:{},europe:{},saison:null,saisons:[],trophees:[],sel:{m:0,b:0,an:null},gains:0,vus:{},fois:{},deja,suites:[],drapeaux:{},dilemme:null,offres:[],pic:0};
  const now=84+gauss(s)*4,pot=clamp(150+gauss(s)*13,124,188),w=WEIGHTS[pos];
  const shape=(target,spread)=>{const raw=w.map(x=>target+(x-.16)*35+gauss(s)*spread),gap=target-levelFor(raw,pos);return raw.map(x=>x+gap)};
  s.axes=shape(now,6);s.plafonds=shape(pot,11).map((x,i)=>Math.max(x,s.axes[i]+8));s.frag=clamp(.25+gauss(s)*.12,.05,.6);
@@ -97,14 +98,15 @@ export function toggleWork(s,i){s.travail=s.travail.includes(i)?s.travail.filter
 // Le classement : la force de chacun, un hasard d'automne, un autre de printemps, et ce que le joueur apporte.
 function table(s,div,part){const own=divOf(s,s.club).id===div?s.club:null;
  return divClubs(s,div).map(c=>{const a=fixed(s.graine,c.id,s.an,'aut')*7,b=fixed(s.graine,c.id,s.an,'pri')*7;return [c.id,strength(s,c.id)+(part==='mi'?a:(a+b)/1.5)+(c.id===own?bonus(s):0)]}).sort((x,y)=>y[1]-x[1]).map(x=>x[0])}
-const bonus=s=>{const target=rivals(s,s.club)[(SLOTS[s.pos]||1)-1].niv,q=s.saison;return clamp((level(s)-target)*.16,-3,7)*(q&&q.m?clamp(q.m/(q.dispo||40),0,1):0)};
+const bonus=s=>{const target=rivals(s,s.club)[(SLOTS[s.pos]||1)-1].niv,q=s.saison;return clamp((level(s)-target)*.16,-3,7)*(q&&q.m?clamp(q.m/(q.dispo||40),0,1):0)+(q?.elan||0)};
 export const rankNow=(s,part='mi')=>table(s,divOf(s,s.club).id,part).indexOf(s.club)+1;
 function qualify(s,part){const out={};for(const d of W.divisions)if(d.etage===1&&EUROPE[d.pays]){const [a,b,c]=EUROPE[d.pays];(part==='debut'?divClubs(s,d.id).sort((x,y)=>y.rep-x.rep).map(x=>x.id):table(s,d.id,'fin')).slice(0,c).forEach((id,i)=>out[id]=i<a?'C1':i<b?'C3':'C4')}return out}
 
 // Jouer une demi-saison, puis ce qui arrive.
 function playHalf(s){const q=s.saison,rounds=(divClubs(s,q.div).length-1),extra=s.phase?2:1+(s.europe[s.club]?6:0),games=rounds+extra,part=share(s),a=age(s);
- let out=Math.min(games,Math.round(q.arret/7*games/20));q.arret=0;
- if(rnd(s)<.1+s.frag*.35-clamp((s.axes[3]-110)/800,-.05,.08)+(a>31?.08:0)){const weeks=1+Math.floor(rnd(s)*rnd(s)*18);out=Math.min(games,out+Math.round(weeks*games/20));q.blesse=(q.blesse||0)+weeks}
+ let off=q.arret/7+(s.arret||0);q.arret=0;
+ if(rnd(s)<.1+s.frag*.35-clamp((s.axes[3]-110)/800,-.05,.08)+(a>31?.08:0)){const weeks=1+Math.floor(rnd(s)*rnd(s)*18);off+=weeks;q.blesse=(q.blesse||0)+weeks}
+ const out=Math.min(games,Math.round(off*games/20));s.arret=Math.max(0,Math.round(off-22));
  const free=games-out;q.dispo=(q.dispo||0)+games;
  const m=clamp(Math.round(free*clamp(part*1.12+gauss(s)*.04,.0,1)),0,free),t=Math.round(m*clamp(part*1.08,.1,1));
  q.m+=m;q.t+=t;const minutes=(t*84+(m-t)*22)/90;scoreFor(s,q,minutes,m);
@@ -154,22 +156,28 @@ function endSeason(s){const q=s.saison,d=divOf(s,s.club),order=table(s,d.id,'fin
  q.niv=level(s);q.val=value(s);q.note=n;q.salaire=s.contrat.salaire;q.age=age(s);s.saisons.push(q);s.step='bilan'}
 
 // Les dilemmes.
-const context=s=>{const here=divClubs(s,divOf(s,s.club).id).filter(c=>c.id!==s.club),r=rivals(s,s.club),past=[...new Set(s.saisons.map(q=>q.club))].filter(id=>id!==s.club),big=W.clubs.filter(c=>c.id!==s.club&&strength(s,c.id)>Math.max(strength(s,s.club)+6,level(s)-8)&&strength(s,c.id)<level(s)+22&&divOf(s,c.id).pays!=='SA');
- return {club:club(s.club).nom,rival:r[0].nom,second:r[1].nom,adversaire:pick(s,here).id,ami:teammate(s),jeune:teammate(s),gros:big.length?pick(s,big).id:null,ancien:past.find(id=>here.some(c=>c.id===id))||null,part:share(s)}};
-function draw(s){const due=s.suites.find(x=>x.an<=s.an&&(!x.club||x.club===s.club));
+export const context=s=>{const here=divClubs(s,divOf(s,s.club).id).filter(c=>c.id!==s.club),r=rivals(s,s.club),past=[...new Set(s.saisons.map(q=>q.club))].filter(id=>id!==s.club),big=W.clubs.filter(c=>c.id!==s.club&&strength(s,c.id)>Math.max(strength(s,s.club)+6,level(s)-8)&&strength(s,c.id)<level(s)+22&&divOf(s,c.id).pays!=='SA');
+ const d=divOf(s,s.club),order=table(s,d.id,'mi'),e=s.europe[s.club],foes=e?W.clubs.filter(c=>s.europe[c.id]===e&&divOf(s,c.id).pays!==d.pays):[],top=W.divisions.find(x=>x.pays===d.pays&&x.etage===1),giants=d.etage>1?divClubs(s,top.id).sort((a,b)=>strength(s,b.id)-strength(s,a.id)).slice(0,8):[];
+ return {rang:order.indexOf(s.club)+1,nb:order.length,sommet:order.find(id=>id!==s.club),europeen:foes.length?pick(s,foes).id:null,geant:giants.length?pick(s,giants).id:null,double:teammate(s),amour:pick(s,['Alix','Camille','Sacha','Charlie','Noa','Andréa']),lien:!!s.drapeaux.double,club:club(s.club).nom,rival:r[0].nom,second:r[1].nom,adversaire:pick(s,here).id,ami:teammate(s),jeune:teammate(s),gros:big.length?pick(s,big).id:null,ancien:past.find(id=>here.some(c=>c.id===id))||null,part:share(s)}};
+function draw(s){const due=s.suites.find(x=>x.an<=s.an);
  if(due){s.suites.splice(s.suites.indexOf(due),1);return open(s,due.id,due.c)}
  s.suites=s.suites.filter(x=>x.an>=s.an-1);
- const c=context(s),pool=Object.entries(EVENTS).filter(([id,e])=>!e.suite&&(e.phase===undefined||e.phase===s.phase)&&!(s.vus[id]!==undefined&&(e.une||s.an-s.vus[id]<(e.delai||4)))&&(!e.si||e.si(s,c)));
- if(!pool.length)return false;let x=rnd(s)*pool.reduce((n,[,e])=>n+(e.poids||1),0);const [id]=pool.find(([,e])=>(x-=e.poids||1)<0)||pool[0];return open(s,id,c)}
-function open(s,id,c){s.vus[id]=s.an;s.dilemme={id,c:{...context(s),...c},issue:null};s.step='dilemme';return true}
+ const c=context(s),pool=Object.entries(EVENTS).filter(([id,e])=>!e.suite&&(e.phase===undefined||e.phase===s.phase)&&(s.vus[id]===undefined||(e.delai&&s.an-s.vus[id]>=e.delai))&&(!e.si||e.si(s,c)));
+ // Une demi-saison sur six passe sans histoire. Ce qu'on a lu dans ses dernières vies attend son tour.
+ if(!pool.length||(age(s)>17&&rnd(s)<.16))return false;const weight=([id,e])=>(e.poids||1)*([1,.1,.3,.6][s.deja?.[id]||0]??1);
+ let x=rnd(s)*pool.reduce((n,p)=>n+weight(p),0);const [id]=pool.find(p=>(x-=weight(p))<0)||pool[0];return open(s,id,c)}
+export function open(s,id,c){const fois=s.fois?.[id]||0;s.vus[id]=s.an;s.fois={...s.fois,[id]:fois+1};s.dilemme={id,c:{...context(s),...c,fois},issue:null};s.step='dilemme';return true}
 export const event=s=>EVENTS[s.dilemme.id];
 
-export const helpers={level,age,share,club,strength,value,axis:(s,i)=>s.axes[i],country:s=>divOf(s,s.club).pays,start:s=>nation(s.nation).debut,
+// Un autre pays qui l'appellerait demain, quand le sien ne l'attend pas.
+const otherNation=s=>{const list=Object.keys(W.nations).filter(k=>k!==s.nation&&W.nations[k].niveaux[s.pos][(SLOTS[s.pos]||1)+1]<=level(s)+2);return list.length?pick(s,list):null};
+export const helpers={nation,otherNation,gap:s=>level(s)-nationalBar(s),floor:s=>['FR3','EN2','ES2','IT2','DE2'].includes(divOf(s,s.club).id)||!RELEGATED[divOf(s,s.club).id]?0:2,level,age,share,club,strength,value,axis:(s,i)=>s.axes[i],country:s=>divOf(s,s.club).pays,start:s=>nation(s.nation).debut,
  loan:s=>{const list=W.clubs.filter(c=>c.id!==s.club&&divOf(s,c.id).pays===divOf(s,s.club).pays&&share(s,c.id)>.5).sort((a,b)=>strength(s,b.id)-strength(s,a.id)).slice(0,4);return list.length?pick(s,list).id:null}};
 export const chance=(s,choice)=>choice.p?clamp(choice.p(s,s.dilemme.c),.05,.95):1;
 export const odds=p=>{let best=[1,2];for(const d of [2,3,4,5,10,20])for(const n of d<=5?Array.from({length:d-1},(_,i)=>i+1):[1,d-1])if(Math.abs(n/d-p)<Math.abs(best[0]/best[1]-p)-1e-6)best=[n,d];return `${best[0]} chance${best[0]>1?'s':''} sur ${best[1]}`};
 export function answer(s,i){const choice=event(s).choix[i],good=rnd(s)<chance(s,choice),[text,fx={}]=good||!choice.ko?choice.ok:choice.ko;
- s.dilemme.issue={choix:choice.t,texte:typeof text==='function'?text(s,s.dilemme.c):text,effets:apply(s,fx),bien:good}}
+ s.dilemme.issue={choix:choice.t,texte:typeof text==='function'?text(s,s.dilemme.c):text,effets:apply(s,fx),bien:good};const next=event(s).apres;if(next)follow(s,next)}
+const follow=(s,[id,years])=>{const {ami,jeune,double,amour}=s.dilemme?.c||{};s.suites.push({id,an:s.an+years,c:{ami,jeune,double,amour}})}
 export function apply(s,fx){const seen=[],c=s.dilemme?.c||{};
  for(const k of RELATIONS)if(fx[k]){move(s,k,fx[k]);seen.push([fx[k]>0?1:-1,RELATION_NAMES[k]])}
  if(fx.fame){s.fame=clamp(s.fame+fx.fame,0,100);seen.push([fx.fame>0?1:-1,'Notoriété'])}
@@ -184,50 +192,63 @@ export function apply(s,fx){const seen=[],c=s.dilemme?.c||{};
  if(fx.but){s.saison.b+=fx.but;seen.push([1,'+1 but'])}
  if(fx.drapeau)s.drapeaux[fx.drapeau]=s.an;
  if(fx.selection)s.drapeaux.selection=fx.selection;
- if(fx.coachNeuf){s.rel.coach=50;s.promesse=0}
- if(fx.suite){const [id,years,here]=fx.suite;s.suites.push({id,an:s.an+years,c:{ami:c.ami,jeune:c.jeune},club:here?s.club:null})}
- if(fx.pret&&c.pretClub){s.pret={club:s.club,contrat:{...s.contrat}};s.club=c.pretClub;s.saison.club=s.club;s.saison.div=divOf(s,s.club).id;s.saison.pret=true;Object.assign(s.rel,{coach:60,vest:50,fans:50});s.promesse=0;seen.push([1,`Prêté à ${club(s.club).nom}`])}
+ if(fx.coachNeuf){s.rel.coach=50;s.promesse=0;s.placard=null}
+ if(fx.placard){s.placard={club:s.club,an:s.an};s.rel.coach=Math.min(s.rel.coach,24);seen.push([-1,'Écarté de l’équipe'])}
+ if(fx.libre){s.contrat.fin=s.an+1;seen.push([-1,'Libre en juin'])}
+ if(fx.suite)follow(s,fx.suite);
+ if(fx.elan){s.saison.elan=(s.saison.elan||0)+fx.elan;seen.push([fx.elan>0?1:-1,'Équipe'])}
+ if(fx.butsPlus){const n=2+Math.floor(rnd(s)*fx.butsPlus);s.saison.b+=n;seen.push([1,`+${n} buts`])}
+ if(fx.nation){s.nation=c.pays;seen.push([1,nation(c.pays).nom])}
+ if(fx.pret&&c.pretClub){lend(s,c.pretClub);seen.push([1,`Prêté à ${club(s.club).nom}`])}
  return seen}
 
+// Un prêt : on garde son contrat, on change de maillot jusqu'en juin. En janvier, on le demande soi-même quand on est barré.
+export function lend(s,id){s.pret={club:s.club,contrat:{...s.contrat}};s.club=id;s.prets=[];Object.assign(s.saison,{club:id,div:divOf(s,id).id,pret:true});Object.assign(s.rel,{coach:60,vest:50,fans:50});s.promesse=0}
+const borrowers=(s,from,least=.5)=>{const pays=divOf(s,from).pays;return W.clubs.filter(c=>c.id!==s.club&&c.id!==from&&divOf(s,c.id).pays===pays&&strength(s,c.id)<strength(s,from)-2).map(c=>({id:c.id,part:share(s,c.id),rep:strength(s,c.id)})).filter(o=>o.part>=least).sort((a,b)=>b.rep-a.rep)};
+function winterLoans(s){if(s.pret||age(s)>30||share(s)>=.42||s.contrat.fin<=s.an+1||s.arret>8)return [];const list=borrowers(s,s.club).slice(0,9),out=[];while(list.length&&out.length<3)out.push(list.splice(Math.floor(rnd(s)*list.length),1)[0]);return out.sort((a,b)=>b.rep-a.rep).map(({id,part})=>({id,part}))}
 export function play(s){playHalfOrDraw(s)}
-function playHalfOrDraw(s){if(s.phase===0){playHalf(s);if(!draw(s))second(s)}else if(!draw(s)){playHalf(s);endSeason(s)}}
-const second=s=>{s.phase=1;s.step='saison'};
+function playHalfOrDraw(s){if(s.phase===0){s.saison.role=role(share(s));playHalf(s);if(!draw(s))second(s)}else if(!draw(s)){playHalf(s);endSeason(s)}}
+// L'hiver n'arrête le jeu que s'il a du neuf : un rang qui a changé, une blessure, une porte de sortie, la première saison.
+const second=s=>{const q=s.saison;s.phase=1;s.step='saison';s.prets=winterLoans(s);if(s.saisons.length&&!s.prets.length&&!(q.blesse>=6)&&role(share(s))===q.role)playHalfOrDraw(s)};
 export function resume(s){s.dilemme=null;if(s.phase===0)second(s);else{playHalf(s);endSeason(s)}}
 
 // L'été : les offres. Trois appétits, le plus grand club, le plus de jeu, le plus d'argent, tirés de clubs que son niveau intéresse.
-export function toSummer(s){s.an++;s.phase=0;s.promesse*=.4;if(s.drapeaux.selection)s.drapeaux.selection--;
- if(s.pret){s.club=s.pret.club;s.contrat=s.pret.contrat;s.pret=null;s.rel.coach=54}
- s.offres=offers(s);s.reste=stay(s);if(!s.offres.length&&!s.reste){if(age(s)>=32)return retire(s);s.offres=[fallback(s)]}s.step='mercato'}
-function offers(s){const l=level(s),a=age(s),home=divOf(s,s.club).pays,last=s.saisons.at(-1),shown=a<=22?Math.min(potential(s),l+30):l;
+export function toSummer(s){s.an++;s.phase=0;s.promesse*=.4;s.prets=[];s.arret=Math.max(0,(s.arret||0)-8);if(s.placard&&s.an-s.placard.an>=2)s.placard=null;const lent=s.pret&&s.saisons.at(-1);if(s.drapeaux.selection)s.drapeaux.selection--;
+ if(s.pret){s.club=s.pret.club;s.contrat=s.pret.contrat;s.pret=null;s.rel.coach=54;
+  // Un prêt réussi se voit : le club nous attend, et celui qui nous a fait jouer voudrait nous garder.
+  if(lent.m>=18&&lent.note>=6.7){s.rel.coach=66;s.promesse=5}}
+ s.offres=offers(s,lent&&lent.m>=18&&rnd(s)<.6?lent.club:null);s.reste=stay(s);if(!s.offres.length&&!s.reste){if(age(s)>=32)return retire(s);s.offres=[fallback(s)]}s.step='mercato'}
+function offers(s,keeper){const l=level(s),a=age(s),home=divOf(s,s.club).pays,last=s.saisons.at(-1),shown=a<=22?Math.min(potential(s),l+30):l;
  const pool=W.clubs.filter(c=>{if(c.id===s.club)return false;const f=strength(s,c.id),d=divOf(s,c.id);if(f<l-26||(d.pays==='SA'&&(a<27||l<122)))return false;
    if(f>shown+16)return false;const near=d.pays===home||d.pays===nation(s.nation).debut;return rnd(s)<(near?.55:clamp(.06+s.fame/130,.06,.6))}).map(c=>{const part=share(s,c.id);return {id:c.id,part,rep:strength(s,c.id),salaire:wage(s,c.id,part)}}).filter(o=>o.part>=(a<=20?.07:.16));
  const demand=clamp((last.note-6.3)*1.1+(last.m/30)*.5+(s.contrat.fin<=s.an?.8:0)+(s.rel.agent-50)/150+(a<=20?.4:0),.25,2.2),out=[];
  const take=(list,by,kind)=>{const best=list.filter(o=>!out.some(x=>x.id===o.id)).sort((x,y)=>by(y)-by(x)).slice(0,3);if(best.length)out.push({...pick(s,best),type:kind})};
  const wanted=Math.min(3,Math.floor(demand+rnd(s)));
  if(wanted>0)take(pool.filter(o=>o.part>=.16&&o.rep>=strength(s,s.club)-4),o=>o.rep,'ambition');
- if(a<=21&&share(s)<.4&&s.contrat.fin>s.an+0){const lower=W.clubs.filter(c=>c.id!==s.club&&divOf(s,c.id).pays===home&&strength(s,c.id)<strength(s,s.club)-3).map(c=>({id:c.id,part:share(s,c.id),rep:strength(s,c.id),salaire:s.contrat.salaire})).filter(o=>o.part>=.5);take(lower,o=>o.rep+rnd(s)*14,'pret')}
+ if(a<=29&&share(s)<.42&&s.contrat.fin>s.an&&(a<=23||rnd(s)<.7))take(borrowers(s,s.club).map(o=>({...o,salaire:s.contrat.salaire})),o=>o.rep+rnd(s)*14,'pret');
+ if(keeper&&!out.some(o=>o.id===keeper)){const part=share(s,keeper);out.push({id:keeper,part,salaire:wage(s,keeper,part),type:'jeu'})}
  if(wanted>1)take(pool.filter(o=>o.part>=.66),o=>o.rep,'jeu');
  if(wanted>2||(a>=30&&wanted>1))take(pool,o=>o.salaire,'argent');
- return out.slice(0,3).map(o=>({id:o.id,type:o.type,part:o.part,salaire:o.salaire,fin:o.type==='pret'?s.an+1:s.an+(a>=33?1:a>=30?2:o.type==='jeu'?3:a>=27?3:4),nego:null}))}
+ return out.slice(0,3).map(o=>({id:o.id,preteur:a<=24&&o.type!=='pret'&&o.part<.42?borrowers(s,o.id,.55)[Math.floor(rnd(s)*5)]?.id??null:null,type:o.type,part:o.part,salaire:o.salaire,fin:o.type==='pret'?s.an+1:s.an+(a>=33?1:a>=30?2:o.type==='jeu'?3:a>=27?3:4),nego:null}))}
 function fallback(s){const l=level(s),list=W.clubs.filter(c=>c.id!==s.club).map(c=>({id:c.id,part:share(s,c.id),gap:Math.abs(strength(s,c.id)-l+4)-(divOf(s,c.id).pays===nation(s.nation).debut?14:0)})).sort((a,b)=>a.gap-b.gap),o=list[Math.floor(rnd(s)*4)];return {id:o.id,type:'jeu',part:o.part,salaire:wage(s,o.id,o.part),fin:s.an+1,nego:null}}
 function stay(s){const part=share(s),left=s.contrat.fin-s.an,market=wage(s,s.club,part);
  if(left<=0&&(part<.17||(age(s)>=34&&part<.42)))return null;
  const renew=left<=1||(market>s.contrat.salaire*1.45&&part>.42);
  return {id:s.club,part,salaire:renew?Math.max(market,left>0?s.contrat.salaire:0):s.contrat.salaire,fin:renew?s.an+(age(s)>=33?1:age(s)>=30?2:3):s.contrat.fin,prolonge:renew,nego:null}}
-export const NEGOTIATION=[['salaire','Un meilleur salaire','+20 %'],['jeu','Du temps de jeu garanti','L’entraîneur s’engage'],['prime','Une prime à la signature','6 mois de salaire']];
-export const negotiationOdds=(s,o,kind)=>clamp(.42+(s.rel.agent-50)/140+s.fame/320+(kind==='jeu'?(o.part-.5)*.3:0)-(o.type==='pret'?.1:0),.1,.85);
-export function negotiate(s,o,kind){const ok=rnd(s)<negotiationOdds(s,o,kind);o.nego={kind,ok};if(ok){if(kind==='salaire')o.salaire=twoDigits(o.salaire*1.2)}else o.froid=true;return ok}
+export const NEGOTIATION=[['salaire','Un meilleur salaire','+20 %'],['jeu','Du temps de jeu garanti','L’entraîneur s’engage'],['prime','Une prime à la signature','6 mois de salaire'],['pret','Être prêté pour commencer','']];
+export const negotiationOdds=(s,o,kind)=>clamp(.42+(s.rel.agent-50)/140+s.fame/320+(kind==='jeu'?(o.part-.5)*.3:kind==='pret'?.33:0)-(o.type==='pret'?.1:0),.1,.85);
+export function negotiate(s,o,kind){const ok=rnd(s)<negotiationOdds(s,o,kind);o.nego={kind,ok};if(ok){if(kind==='salaire')o.salaire=twoDigits(o.salaire*1.2);if(kind==='pret'){o.pretA=o.preteur;o.part=share(s,o.pretA)}}else o.froid=true;return ok}
 export function sign(s,o){const moved=o.id!==s.club;
  if(o.type==='pret'){s.pret={club:s.club,contrat:{...s.contrat}};s.club=o.id}
- else{s.club=o.id;s.contrat={salaire:o.salaire,fin:o.fin}}
- if(moved){Object.assign(s.rel,{coach:55,vest:50,fans:50});s.promesse=0;s.drapeaux.capitaine=0}
+ else{s.club=o.id;s.contrat={salaire:o.salaire,fin:o.fin};if(o.pretA){s.pret={club:o.id,contrat:{...s.contrat}};s.club=o.pretA}}
+ if(moved){Object.assign(s.rel,{coach:55,vest:50,fans:50});s.promesse=0;s.drapeaux.capitaine=0;if(!s.pret)s.placard=null}
  if(o.froid)move(s,'coach',-9);if(o.nego?.ok&&o.nego.kind==='jeu')s.promesse+=7;if(o.nego?.ok&&o.nego.kind==='prime')s.gains+=o.salaire*6;
  openSeason(s)}
 export const canRetire=s=>age(s)>=32;
 export function retire(s){s.step='fin';s.offres=[];s.score=score(s);s.finie=true}
 
 // Le bilan d'une vie.
-export function spells(s){const out=[];for(const q of s.saisons){const last=out.at(-1);if(last&&last.club===q.club){last.fin=q.an+1;last.m+=q.m;last.b+=q.b;last.p+=q.p;last.cs+=q.cs}else out.push({club:q.club,debut:q.an,fin:q.an+1,m:q.m,b:q.b,p:q.p,cs:q.cs,pret:q.pret})}return out}
+export function spells(s){const out=[];for(const q of s.saisons){const last=out.at(-1);if(last&&last.club===q.club&&!last.pret===!q.pret){last.fin=q.an+1;last.m+=q.m;last.b+=q.b;last.p+=q.p;last.cs+=q.cs}else out.push({club:q.club,debut:q.an,fin:q.an+1,m:q.m,b:q.b,p:q.p,cs:q.cs,pret:q.pret})}return out}
 const TROPHY={CM:160,BO:150,C1:130,EU:120,AM:110,AF:80,C3:60,C4:40,'★':35};
 export function score(s){const seasons=s.saisons.reduce((n,q)=>{const d=divs.get(q.div),w=clamp((median({...s,an:q.an},q.div)-80)/50,.3,1.35);return n+(q.m*.7+q.b*(s.pos==='BU'?1.2:2)+q.p*1.2+q.cs*1.6)*w*(d.etage===1?1:.75)},0);
  const cups=s.trophees.reduce((n,t)=>n+(TROPHY[t.code]||(/^[LD]1$/.test(t.code)?70:/^[LD]\d$/.test(t.code)?20:30)),0);
