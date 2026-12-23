@@ -14,7 +14,8 @@ export function repaint(data,look,age){
  const {barbe,gris}=traits(age),skin=SKINS[look.peau],hair=mix(HAIRS[look.cheveux],GREY,gris),wool=mix(HAIRS[look.cheveux],GREY,Math.min(1,gris*1.3)).map(x=>x*.8),d=data.data;
  const tone=SKIN_BASE.map((b,i)=>skin[i]/b);
  for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;const s=mask[i]/255,h=mask[i+1]/255,b=mask[i+2]/255*barbe;if(!s&&!h)continue;
-  const light=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/37;
+  // Un cheveu mêlé de peau ou de fond n'est pas un cheveu clair : sa lumière est bornée, sinon un liseré cerne la coiffure.
+  const light=Math.min((d[i]*.299+d[i+1]*.587+d[i+2]*.114)/37,2-Math.min(1,s*4));
   for(let c=0;c<3;c++){const x=d[i+c],asSkin=x*tone[c],asHair=hair[c]*Math.pow(light,.55);let v=x*(1-s-h>0?1-s-h:0)+asSkin*s+asHair*h;if(b)v+=(wool[c]*(.6+v/420)-v)*b;d[i+c]=v}}
  return data}
 export async function dress(url,look,age){const img=new Image();img.src=url;await img.decode();const c=surface(img.naturalWidth,img.naturalHeight);c.getContext('2d').putImageData(repaint(pixels(img),look,age),0,0);
