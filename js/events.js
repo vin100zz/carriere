@@ -159,7 +159,7 @@ export const EVENTS={
   texte:(c,s)=>`${s.saison.b} buts, et on n’est qu’en mars ! ${c.ami} propose que tout le monde joue pour toi jusqu’en juin.`,choix:[
   {t:'Accepter : tous les ballons pour moi',ok:['Les buts tombent. Le jeu devient un peu prévisible.',{butsPlus:4,elan:-2,fame:6}]},
   {t:'L’équipe d’abord',ok:['Tu donnes autant que tu marques. On t’aime pour ça.',{elan:3,vest:10}]}]},
- nuit:{qui:'Entraîneur',titre:'Nuit d’Europe',match:c=>c.europeen,delai:6,phase:0,poids:6,si:(s,c)=>c.europeen&&c.part>.3,
+ nuit:{qui:'Entraîneur',titre:'Nuit d’Europe',match:c=>c.europeen,delai:6,phase:0,poids:6,si:(s,c)=>c.europeen&&c.part>.3&&/^C/.test(s.europe[s.club]),
   texte:c=>`${nom(c.europeen)}, ce soir, sous les projecteurs. Ils ne te connaissent pas. Tu veux quel rôle ?`,choix:[
   {t:'Libre, comme je le sens',p:s=>.4+(h.level(s)-115)/130,risque:'Tu passes à côté',ok:['Une soirée dont on parlera longtemps.',{fame:9,fans:9}],ko:['Le niveau au-dessus. Tu n’as pas vu le jour.',{coach:-7,axe:{5:3}}]},
   {t:'Discipliné, pour le résultat',ok:['On prend un point là-bas. L’entraîneur te cite en exemple.',{coach:9,elan:1}]}]},
@@ -463,6 +463,52 @@ export const EVENTS={
   texte:c=>`Ta perte de balle, leur but, la défaite. Dans le bus du retour, personne ne parle. Tu as l’âge de leurs enfants.`,choix:[
   {t:'Me lever et m’excuser',ok:['« Assieds-toi, petit. On en a tous fait. »',{vest:12,axe:{5:3}}]},
   {t:'Revoir l’action toute la nuit',ok:['Cent fois. Tu ne la referas plus.',{axe:{1:3,4:3},vest:-2}]}]},
+
+ // Les chemins de traverse : ceux qui partent de loin.
+ carnet:{qui:'Recruteur',titre:'Un carnet dans la tribune',match:c=>c.adversaire,delai:4,poids:3,si:(s,c)=>h.rang(s)>=3&&h.age(s)>=17&&h.age(s)<=26&&c.part>.3,
+  texte:c=>c.fois?`Je suis revenu. J’ai encore de la place dans mon carnet, et un avion ce soir. Montre-moi, contre ${nom(c.adversaire)}.`:`J’ai fait deux avions et un car pour te voir contre ${nom(c.adversaire)}. Personne d’autre ne viendra cette année.`,choix:[
+  {t:'Jouer pour lui',p:s=>.42+(h.axis(s,5)-80)/220,risque:'Tu en fais trop',ok:['Il a rempli deux pages. Il t’a serré la main sans rien promettre.',{vitrine:10,fame:3}],ko:['Tu as tout tenté, tout raté. Il est parti à l’heure de jeu.',{vitrine:-4,coach:-6}]},
+  {t:'Jouer comme d’habitude',ok:['Une note, soulignée deux fois : « sérieux ».',{vitrine:4,coach:3}]}]},
+ billet:{qui:'Inconnu',titre:'Un essai en Europe',poids:4,si:s=>h.continent(s)!=='EU'&&h.rang(s)>=2&&h.age(s)<=21,
+  texte:()=>'Costume clair, carte de visite. J’ai un essai pour toi, là-bas, dans un vrai club. Il me faut juste l’argent du billet.',choix:[
+  {t:'Payer le billet',p:()=>.4,risque:'Un escroc',ok:['Le club existait. Trois jours sous la pluie, et ton nom dans leurs fichiers.',{vitrine:14,mois:-3}],ko:['À l’aéroport, personne. Le numéro ne répond plus.',{mois:-4,axe:{5:4}}]},
+  {t:'Garder mon argent',ok:['Il hausse les épaules et aborde le suivant.',{axe:{5:1},vest:3}]}]},
+ montage:{qui:'Coéquipier',titre:'Quatre minutes de toi',poids:3,si:s=>h.rang(s)>=3&&h.age(s)<=24,
+  texte:c=>`${c.ami} a filmé toute ta saison au téléphone. Il a fait un montage : quatre minutes, que tes beaux gestes. On l’envoie ?`,choix:[
+  {t:'Partout, avec de la musique',p:()=>.55,risque:'On se moque de toi',ok:['Trois cent mille vues, et un message en anglais.',{vitrine:9,fame:6}],ko:['On a surtout retenu la musique.',{vest:-8,fame:3}]},
+  {t:'Envoyer plutôt un match entier',ok:['Deux clubs l’ont regardé jusqu’au bout. C’est déjà beaucoup.',{vitrine:5}]}]},
+ car:{qui:'Entraîneur',titre:'Neuf heures de route',match:c=>c.adversaire,poids:3,si:s=>h.rang(s)===4,
+  texte:c=>`Le car vient de rendre l’âme, à cent kilomètres de ${nom(c.adversaire)}. Coup d’envoi à seize heures. Des idées ?`,choix:[
+  {t:'Pousser, tous ensemble',ok:['Il repart à la troisième côte. Vous chantez jusqu’au stade.',{vest:14,axe:{3:2}}]},
+  {t:'Arrêter un camion',p:()=>.6,risque:'Arrivés en retard',ok:['Onze joueurs entre des caisses d’oranges. Vous gagnez.',{elan:2,fans:9,fame:3}],ko:['Match perdu sur tapis vert.',{elan:-2,axe:{5:2}}]}]},
+ garder:{qui:'Président',titre:'Trop fort pour nous',poids:4,si:s=>h.rang(s)>=3&&h.outgrown(s)>4&&h.age(s)>=18&&h.age(s)<=28&&s.contrat.fin>s.an+1&&!s.pret,
+  texte:()=>'Tu es trop fort pour ce championnat, tout le monde le voit. C’est bien pour ça que je ne te vendrai pas.',choix:[
+  {t:'Exiger mon départ',p:s=>.4+s.rel.agent/300,risque:'Le bras de fer',ok:['Il cède en claquant la porte. Ton nom circule déjà.',{vitrine:11,fans:-10}],ko:['Un mois à courir seul autour du terrain.',{coach:-13,fans:-6,axe:{5:3}}]},
+  {t:'Finir la saison ici',ok:['Le stade l’apprend. Une banderole, avec ton nom mal écrit.',{fans:14,vitrine:3}]}]},
+ tampon:{qui:'Directeur sportif',titre:'Le tampon manquant',poids:5,phase:0,si:s=>h.home(s)!=='EU'&&h.continent(s)==='EU'&&h.country(s)!==h.start(s)&&s.saisons.at(-1)?.club!==s.club,
+  texte:()=>'Ton permis de travail est bloqué. Il manque un tampon, et personne ne sait lequel. En attendant, tu t’entraînes.',choix:[
+  {t:'M’entraîner deux fois plus',ok:['Le jour où il arrive, tu es le plus affûté du groupe.',{axe:{3:4},coach:5,promesse:-2}]},
+  {t:'Faire le siège du consulat',p:()=>.5,risque:'On te raccompagne',ok:['Au quatrième matin, on te tamponne pour ne plus te voir.',{promesse:4,axe:{5:3}}],ko:['Le dossier repart en bas de la pile.',{promesse:-4}]}]},
+ froid:{qui:'Vestiaire',titre:'Moins douze',poids:4,phase:1,si:s=>h.modeste(s)&&h.continent(s)==='EU'&&s.saisons.at(-1)&&s.saisons.filter(q=>q.club===s.club).length<=1,
+  texte:()=>'Le ballon est dur comme une pierre et tu ne sens plus tes pieds. Les autres jouent en manches courtes, et te regardent.',choix:[
+  {t:'Jouer en manches courtes aussi',p:()=>.6,risque:'Malade dix jours',ok:['Tes lèvres sont bleues. Ils t’ont adopté.',{vest:15,axe:{3:3}}],ko:['Quarante de fièvre. Le docteur lève les yeux au ciel.',{arret:2,vest:7}]},
+  {t:'Avouer que je gèle',ok:['On te prête trois sous-pulls et un bonnet ridicule.',{vest:9}]}]},
+ mandat:{qui:'Famille',titre:'Le mandat du mois',poids:3,si:s=>h.modeste(s)&&h.country(s)!==h.start(s)&&h.age(s)>=19,
+  texte:()=>'Ton salaire fait vivre quatorze personnes. Ta tante demande si tu pourrais aussi refaire le toit de l’école.',choix:[
+  {t:'Refaire le toit',ok:['Deux cents enfants chantent sous des tôles neuves. Tu as la vidéo.',{mois:-3,fame:4,axe:{5:4}}]},
+  {t:'M’en tenir à la famille',ok:['Elle comprend. Elle le dit deux fois.',{mois:-1,axe:{5:-1}}]}]},
+ drap:{qui:'Famille',titre:'Le drap entre deux arbres',poids:5,si:s=>h.modeste(s)&&h.parti(s)>=3&&h.rang(s)===1,
+  texte:()=>'Au pays, on a tendu un drap entre deux arbres pour projeter ton match. Ils sont huit cents, et ils ont prêté des chaises.',choix:[
+  {t:'Leur offrir un vrai écran',ok:['Il fait six mètres. Les mariages s’y projettent aussi.',{mois:-1,fame:4,axe:{5:4}}]},
+  {t:'Jouer pour eux ce soir',p:()=>.55,risque:'Trop crispé',ok:['Tu montres la caméra du doigt. Là-bas, le drap s’envole.',{fans:7,fame:6,axe:{5:2}}],ko:['Tu y as trop pensé. Ils ont applaudi quand même.',{coach:-4,axe:{5:2}}]}]},
+ douze:{qui:'Entraîneur',titre:'Un sur deux',poids:6,si:s=>s.depart==='centre'&&h.age(s)<=18&&s.saisons.every(q=>q.club===s.club),
+  texte:()=>'Vous étiez vingt-quatre en juin. En janvier, vous serez douze. Je ne te dirai pas où tu en es : montre-le-moi.',choix:[
+  {t:'Écraser la concurrence',p:()=>.55,risque:'Seul contre tous',ok:['Tu gagnes tous les duels. On t’évite à la cantine.',{coach:12,vest:-6,axe:{3:3}}],ko:['Tu y laisses des amis, et un peu de jus.',{vest:-12,axe:{5:2}}]},
+  {t:'Aider mon voisin de chambre',ok:['Vous révisez les mêmes gestes, le soir, dans le couloir.',{vest:12,axe:{1:3}}]}]},
+ copa:{qui:'Capitaine',titre:'La Copa, là-bas',match:c=>c.europeen,delai:5,phase:0,poids:9,si:(s,c)=>c.europeen&&c.part>.25&&/^(LI|SU)$/.test(s.europe[s.club]),
+  texte:c=>`${nom(c.europeen)}, chez eux. Le car a pris deux pierres, et l’échauffement se fera dans la fumée. Tu entres comment ?`,choix:[
+  {t:'En regardant la tribune',p:s=>.45+(h.axis(s,5)-90)/200,risque:'Tu perds tes nerfs',ok:['Quarante mille sifflets. Puis, à la 80e, plus un seul.',{fans:14,fame:8,vitrine:6}],ko:['Rouge avant la pause. Ils te remercient en chantant.',{coach:-10,axe:{5:3}}]},
+  {t:'Tête basse, au travail',ok:['Un point arraché, et tes chevilles en souvenir.',{coach:9,vest:6}]}]},
 };
 const loanClub=s=>h.loan(s);
 

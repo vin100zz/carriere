@@ -20,6 +20,13 @@ export const DONS={
 };
 export const donFx=s=>DONS[s.don]?.fx||{};
 
+// Les points de départ : le même talent, mais pas les mêmes yeux dessus.
+export const DEPARTS={
+ centre:{nom:'Un grand centre de formation',plus:'Les meilleurs éducateurs',moins:'Des années à attendre ton tour'},
+ pays:{nom:'Un club de chez toi',plus:'Une place à prendre plus vite',moins:'À toi de te faire voir'},
+ bas:{nom:'Tout en bas',plus:'Tu joues tout de suite, mental d’acier',moins:'Personne ne regarde'},
+ exil:{nom:'Enfant de l’exil',plus:'Un championnat plus suivi',moins:'Loin du pays de tes parents'}};
+
 // L'entourage : payé une fois, avec l'argent gagné, il sert jusqu'à la fin.
 export const STAFF={
  technique:{nom:'Entraîneur personnel',effet:'Progrès plus rapides',prix:400e3},
@@ -35,7 +42,7 @@ export const purse=s=>Math.max(0,s.gains-(s.depense||0));
 export function facts(s,divs){const all=s.saisons,sum=k=>all.reduce((n,q)=>n+(q[k]||0),0),of=(...codes)=>s.trophees.filter(t=>codes.includes(t.code)),league=s.trophees.filter(t=>/^[LD]1$/.test(t.code)),lower=s.trophees.filter(t=>/^[LD][23]$/.test(t.code)),cups=s.trophees.filter(t=>/^C[A-Z]$/.test(t.code)&&t.code!=='CM'),own=all.filter(q=>!q.pret),clubs=[...new Set(own.map(q=>q.club))];
  let run=0,best=0,prev=null;for(const q of own){run=q.club===prev?run+1:1;prev=q.club;best=Math.max(best,run)}
  const late=(an,list=s.trophees.filter(t=>t.code!=='★'))=>an!==undefined&&an!==null&&list.some(t=>t.an>an+1),hurt=all.find(q=>q.blesse>=24);
- return {all,m:sum('m'),b:sum('b'),cs:sum('cs'),blesse:sum('blesse'),of,league,lower,cups,clubs,run:best,pays:new Set(all.filter(q=>q.m>=5).map(q=>divs(q.div).pays)),prets:all.filter(q=>q.pret).length,titres:s.trophees.filter(t=>t.code!=='★'),
+ return {all,m:sum('m'),b:sum('b'),cs:sum('cs'),blesse:sum('blesse'),of,league,lower,cups,clubs,run:best,pays:new Set(all.filter(q=>q.m>=5).map(q=>divs(q.div).pays)),conts:new Set(all.filter(q=>q.m>=5).map(q=>divs(q.div).continent)),rangs:new Set(all.filter(q=>q.m>=10).map(q=>divs(q.div).rang)),humble:all[0]&&!['FR','EN','ES','IT','DE'].includes(divs(all[0].div).pays)&&divs(all[0].div).rang>=3,titresOu:new Set(all.filter(q=>q.gagnes.some(t=>/^([LD]1|C[134]|L[INAF]|SU)$/.test(t.code))).map(q=>divs(q.div).continent)),grand:all.find(q=>q.m>=10&&divs(q.div).rang===1),venu:all[0]&&divs(all[0].div).continent!=='EU',prets:all.filter(q=>q.pret).length,titres:s.trophees.filter(t=>t.code!=='★'),
   same:(...tests)=>all.some(q=>tests.every(t=>q.gagnes.some(t))),first:all[0]?.club,last:all.at(-1)?.club,phenix:hurt&&late(hurt.an),ecarte:late(s.ecarte),montees:all.filter(q=>q.monte).length,basse:all.filter(q=>divs(q.div).etage>1).length}}
 const isLeague=t=>/^[LD]1$/.test(t.code),isCup=t=>/^C[A-Z]$/.test(t.code)&&t.code!=='CM';
 const DEF=['DC','DD','DG'];
@@ -51,7 +58,9 @@ export const DEFIS={
  champion:['Champion national',f=>f.league.length,1],titres5:['Cinq titres de champion',f=>f.league.length,5],titrePays:['Champion dans trois pays',f=>new Set(f.league.map(t=>t.pays)).size,3],
  coupe:['Une coupe nationale',f=>f.cups.length,1],double:['Championnat et coupe la même année',f=>f.same(isLeague,isCup),1],triple:['Le triplé',f=>f.same(isLeague,isCup,t=>t.code==='C1'),1],
  europe:['Une coupe d’Europe',f=>f.of('C1','C3','C4').length,1],c1:['La Ligue des champions',f=>f.of('C1').length,1],c13:['Trois Ligues des champions',f=>f.of('C1').length,3],c1form:['La Ligue des champions avec ton premier club',f=>f.of('C1').some(t=>t.club===f.first),1],
- sel50:['Cinquante sélections',(f,s)=>s.sel.m,50],sel150:['Cent cinquante sélections',(f,s)=>s.sel.m,150],continent:['Champion de ton continent',f=>f.of('EU','AM','AF').length,1],cm:['La Coupe du monde',f=>f.of('CM').length,1],
+ libertadores:['La Copa Libertadores',f=>f.of('LI').length,1],continents2:['Un titre sur deux continents',f=>f.titresOu.size,2],conts3:['Jouer sur trois continents',f=>f.conts.size,3],
+ echelle:['Gravir les quatre étages du monde',f=>f.rangs.size,4],rien:['D’un petit championnat lointain à un grand d’Europe',f=>f.venu&&f.humble&&!!f.grand,1],rienC1:['La Ligue des champions, parti d’un petit championnat',f=>f.humble&&f.of('C1').length,1],gamin:['Dans un grand championnat avant 19 ans, venu d’un autre continent',f=>f.venu&&f.grand?.age<=18,1],
+ sel50:['Cinquante sélections',(f,s)=>s.sel.m,50],sel150:['Cent cinquante sélections',(f,s)=>s.sel.m,150],continent:['Champion de ton continent',f=>f.of('EU','AM','AF','AS','GO','OC').length,1],cm:['La Coupe du monde',f=>f.of('CM').length,1],
  soulier:['Meilleur buteur d’un championnat',f=>f.of('★').filter(t=>t.nom.startsWith('Meilleur')).length,1],bo:['Le Ballon d’or',f=>f.of('BO').length,1],bo3:['Trois Ballons d’or',f=>f.of('BO').length,3],
  heros:['Décider deux finales',(f,s)=>s.heros||0,2],heros5:['Décider cinq finales',(f,s)=>s.heros||0,5],maudit:['Perdre quatre finales',(f,s)=>s.perdues||0,4],
  brassard:['Porter le brassard',(f,s)=>s.choix?.brassard===0||!!s.drapeaux.capitaine,1],vieux:['Jouer à 38 ans',f=>f.all.some(q=>q.age>=38&&q.m>=5),1],
@@ -71,6 +80,10 @@ export const DESTINS={
  europe:['Le seigneur d’Europe',f=>f.of('C1').length>=2,()=>'La chanson de la Ligue des champions, tu la connais par cœur.'],
  unClub:['L’homme d’un seul club',f=>f.clubs.length===1&&f.all.length>=12,(s,h)=>`Une rue de ${h.club} portera ton nom.`],
  idole:['L’idole',(f,s)=>f.run>=8&&s.rel.fans>=55,(s,h)=>`À ${h.club}, des enfants portent encore ton maillot.`],
+ rien:['Parti de rien',f=>f.humble&&f.venu&&!!f.grand,(s,h)=>`Personne ne regardait. À ${h.debut}, ils jurent tous qu’ils le savaient.`],
+ gamin:['L’enfant de l’autre bout du monde',f=>f.venu&&f.grand?.age<=19,()=>'Tu es parti avec une valise et un dictionnaire. Tu avais encore ton appareil dentaire.'],
+ echelle:['L’escalier',f=>f.humble&&f.pays.size>=3&&!!f.grand,()=>'Un petit club, un moins petit, puis un grand. Tu n’as sauté aucune marche.'],
+ prophete:['Prophète en son pays',f=>f.humble&&f.pays.size===1&&f.titres.length>=3,()=>'On t’a proposé la mer, la neige et l’argent. Tu es resté.'],
  trotteur:['Le globe-trotter',f=>f.pays.size>=6,()=>'Six pays, six langues, et toujours la même valise.'],
  mercenaire:['Le mercenaire',f=>f.clubs.length>=11,()=>'Tu as embrassé tellement d’écussons que plus personne ne compte.'],
  buteur:['La machine à buts',f=>f.b>=300,s=>'Les gardiens de ta génération dorment mieux depuis ce soir.'],
@@ -93,7 +106,7 @@ export const DESTINS={
  artisan:['L’artisan',()=>true,()=>'Jamais en une, toujours sur la feuille de match. Ceux qui savent, savent.']};
 export function destiny(s,divs,seen,names){const f=facts(s,divs),fit=Object.entries(DESTINS).filter(([id,d])=>id!=='artisan'&&d[1](f,s)).map(([id])=>id).sort((a,b)=>(seen[a]||0)-(seen[b]||0));
  const id=fit[0]||'artisan',main=[...f.all].sort((a,b)=>b.m-a.m)[0],where=id==='retour'?f.last:id==='idole'||id==='unClub'?names.home(f):main?.club;
- return {id,nom:DESTINS[id][0],texte:DESTINS[id][2](s,{club:names.club(where),nation:names.nation}),apres:after(s,names.club(f.last))}}
+ return {id,nom:DESTINS[id][0],texte:DESTINS[id][2](s,{club:names.club(where),debut:names.club(f.first),nation:names.nation}),apres:after(s,names.club(f.last))}}
 // Et après le terrain : selon ce qu'on a semé.
 function after(s,club){const c=s.choix||{},r=s.rel;
  if(c.adieu===0)return `Tu entraînes les jeunes de ${club}.`;
