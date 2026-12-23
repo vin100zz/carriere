@@ -34,7 +34,7 @@ La partie et les carrières passées sont dans le stockage du navigateur : effac
 | `data/world.json`, `data/packs/` | Clubs, concurrents, salaires ; tenues et écussons par division |
 | `sw.js` | Le jeu hors ligne |
 | `tools/build_data.py` | Refait `data/` depuis les CSV de fmastra : `python tools/build_data.py CHEMIN_DE_FMASTRA` |
-| `tools/build_face.py` | Refait le masque du visage : `python tools/build_face.py CHEMIN_DE_FMASTRA` |
+| `tools/build_face.py` | Refait le masque du visage à partir de `data/packs` : `python tools/build_face.py` (Pillow et numpy requis) |
 | `tools/build_sw.mjs` | À lancer après tout changement (`node tools/build_sw.mjs`) : sans lui, un téléphone garde l'ancienne version |
 
 ## Vérifier
