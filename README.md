@@ -25,7 +25,7 @@ GitHub Pages sert la branche `main` telle quelle : pousser dessus met le jeu à 
 Sans passer par le web : téléphone en débogage USB, `servir.bat` lancé, puis `adb reverse tcp:8020 tcp:8020`. Ouvrir
 http://localhost:8020 dans Chrome sur le téléphone et installer.
 
-À la première ouverture, le jeu garde tout sur le téléphone (25 Mo). Attendre une minute avant de couper le réseau.
+À la première ouverture, le jeu garde tout sur le téléphone (26 Mo). Attendre une minute avant de couper le réseau.
 La partie et les carrières passées sont dans le stockage du navigateur : effacer les données du site les efface.
 
 ## Fichiers
@@ -38,10 +38,10 @@ La partie et les carrières passées sont dans le stockage du navigateur : effac
 | `js/face.js`, `img/visage.png`, `img/contour.png` | Le visage choisi, posé sur chaque maillot, et son vieillissement ; le contour commun à toutes les images |
 | `js/ui.js`, `app.css` | Les écrans |
 | `charte.css` | La charte de Football Manager, copiée telle quelle |
-| `data/world.json`, `data/packs/` | Clubs, concurrents, salaires ; tenues et écussons par division |
+| `data/world.json`, `data/packs/`, `data/selections/` | Clubs, concurrents, salaires ; tenues et écussons par division ; tenues des sélections, portées jusqu'au premier club |
 | `sw.js` | Le jeu hors ligne |
 | `tools/monde.py` | La carte du football : pays, divisions, filières, salaires, nationalités. C'est là qu'on ajoute un pays |
-| `tools/build_data.py` | Refait `data/` depuis les CSV de fmastra : `python tools/build_data.py CHEMIN_DE_FMASTRA` (un quart d'heure ; `--sans-images` : quelques secondes) |
+| `tools/build_data.py` | Refait `data/` depuis les CSV de fmastra : `python tools/build_data.py CHEMIN_DE_FMASTRA` (un quart d'heure ; `--selections` : dix secondes, sans les tenues des clubs ; `--sans-images` : quelques secondes) |
 | `tools/build_face.py` | Refait le masque du visage à partir de `data/packs` : `python tools/build_face.py` (Pillow et numpy requis) |
 | `tools/build_sw.mjs` | À lancer après tout changement (`node tools/build_sw.mjs`) : sans lui, un téléphone garde l'ancienne version |
 

@@ -2,6 +2,7 @@
 tenues et écussons. À relancer seulement quand les CSV changent :
 
     python tools/build_data.py CHEMIN_DE_FMASTRA              tout (un quart d'heure)
+    python tools/build_data.py CHEMIN_DE_FMASTRA --selections   data/world.json et les tenues des sélections (dix secondes)
     python tools/build_data.py CHEMIN_DE_FMASTRA --sans-images  seulement data/world.json
 
 Les pays, les divisions et les nationalités se choisissent dans `monde.py`.
@@ -64,19 +65,19 @@ def shown_name(player):
     return f"{player['FirstName']} {player['LastName']}".strip() or player["Name"]
 
 
-def palette(club, garment):
-    colours = tuple(club[f"{garment}{rank}ColorRGB"] for rank in ("Major", "Minor", "Third"))
-    fallback = club["HomeKitMajorColorRGB"] or "#808080"
+def palette(team, garment):
+    colours = tuple(team[f"{garment}{rank}ColorRGB"] for rank in ("Major", "Minor", "Third"))
+    fallback = team["HomeKitMajorColorRGB"] or "#808080"
     return tuple(colour or fallback for colour in colours)
 
 
 def webp(image, quality):
     output = io.BytesIO()
     image.save(output, format="WEBP", quality=quality, method=6)
-    return base64.b64encode(output.getvalue()).decode()
+    return output.getvalue()
 
 
-def hero_colours(clubs):
+def hero_colours(teams):
     script = """
       globalThis.document??={documentElement:{dataset:{}},addEventListener(){},querySelector(){}};globalThis.window??=globalThis;
       globalThis.localStorage??={getItem(){},setItem(){}};
@@ -86,7 +87,7 @@ def hero_colours(clubs):
         out[id]=keys.map(k=>css['--hero-'+k]);}
       console.log(JSON.stringify(out));"""
     data = [[c["UID"], c["HomeKitMajorColorRGB"], c["HomeKitMinorColorRGB"],
-             [c["HomeKitThirdColorRGB"], c["HomeShortsMajorColorRGB"], c["HomeSocksMajorColorRGB"]]] for c in clubs]
+             [c["HomeKitThirdColorRGB"], c["HomeShortsMajorColorRGB"], c["HomeSocksMajorColorRGB"]]] for c in teams]
     result = subprocess.run(["node", "--input-type=module", "-e", script, (SOURCE / "web/club-hero.js").as_uri()],
                             input=json.dumps(data), capture_output=True, text=True, check=True, encoding="utf-8")
     return json.loads(result.stdout)
@@ -111,18 +112,26 @@ def outline(picture):
     return Image.fromarray(body.round().astype(np.uint8)), alpha
 
 
+def character(team, **wearer):
+    pattern = number(team["HomeKitID"])
+    body, alpha = outline(Image.open(io.BytesIO(render_character(
+        pattern if 1 <= pattern <= PATTERN_COUNT else 1, palette(team, "HomeKit"), palette(team, "HomeShorts"),
+        palette(team, "HomeSocks"), **wearer))))
+    return webp(body, 60), alpha
+
+
+def selection_picture(nation):
+    return character(nation, nation=nation["code"])
+
+
 def pictures(club):
-    pattern = number(club["HomeKitID"])
-    picture = Image.open(io.BytesIO(render_character(
-        pattern if 1 <= pattern <= PATTERN_COUNT else 1, palette(club, "HomeKit"), palette(club, "HomeShorts"),
-        palette(club, "HomeSocks"), number(club["UID"]))))
-    body, alpha = outline(picture)
-    out, source = [webp(body, 60)], SOURCE / f"web/clubs/TCM1_{club['UID']}.png"
+    body, alpha = character(club, club_id=number(club["UID"]))
+    out, source = [body], SOURCE / f"web/clubs/TCM1_{club['UID']}.png"
     if source.exists():  # sans écusson, le jeu en dessine un aux couleurs du club
         crest = Image.open(source).convert("RGBA")
         crest.thumbnail((144, 144), Image.LANCZOS)
         out.append(webp(crest, 82))
-    return out, alpha.tobytes()
+    return [base64.b64encode(image).decode() for image in out], alpha.tobytes()
 
 
 def fitted(points):
@@ -189,7 +198,9 @@ def main():
         clubs.append({"id": number(club["UID"]), "nom": called(club), "div": code, "rep": number(club["Reputation"]),
                       "force": round(strength(club), 1), "formation": number(club["YouthFacilities"]),
                       "couleurs": colours[club["UID"]], "postes": rivals})
-    if "--sans-images" not in sys.argv:
+    selections = {r["code"]: {**r, "UID": r["code"]} for r in rows("nations.csv")}
+    selections = {code: selections[nation["fifa"]] for code, nation in NATIONS.items()}
+    if not {"--sans-images", "--selections"} & set(sys.argv):
         with ProcessPoolExecutor(3) as pool:
             shapes = set()
             for (code, club), (images, shape) in zip(chosen, pool.map(pictures, [club for _, club in chosen], chunksize=8)):
@@ -200,6 +211,13 @@ def main():
         Image.merge("RGB", [Image.fromarray(outlined)] * 3).save(HERE / "img/contour.png", optimize=True)
         for code, content in packs.items():
             (HERE / f"data/packs/{code}.json").write_text(json.dumps(content, separators=(",", ":")), encoding="utf-8")
+    if "--sans-images" not in sys.argv:
+        shape = np.asarray(Image.open(HERE / "img/contour.png"))[..., 0]
+        (HERE / "data/selections").mkdir(exist_ok=True)
+        with ProcessPoolExecutor(3) as pool:
+            for code, (image, alpha) in zip(selections, pool.map(selection_picture, selections.values())):
+                assert (alpha == shape).all(), f"{code} : le contour n'est pas celui des clubs"
+                (HERE / f"data/selections/{code}.webp").write_bytes(image)
     for flag in {x["drapeau"] for x in (*PAYS.values(), *NATIONS.values()) if x.get("drapeau")}:
         shutil.copyfile(SOURCE / f"web/flags/{flag}.svg", HERE / f"img/{flag}.svg")
 
@@ -229,7 +247,7 @@ def main():
     def common(values, least, most):
         return [n for n, _ in Counter(v for v in values if 2 < len(v) < most and " " not in v).most_common(least)]
 
-    nations = {}
+    nations, shirts = {}, hero_colours(selections.values())
     for code, nation in NATIONS.items():
         place = PAYS.get(code, nation)
         locals_, rank = pools[place["nom"]], points[nation["fifa"]]
@@ -245,6 +263,7 @@ def main():
         assert len(first) >= 12 and len(last) >= 12, f"{code} : {len(first)} prénoms, {len(last)} noms"
         nations[code] = {"nom": nation.get("montre", place["nom"]), "fifa": nation["fifa"], "drapeau": place["drapeau"],
                          "debut": nation["debut"] or code, "continent": place["continent"], "points": rank,
+                         "couleurs": shirts[nation["fifa"]],
                          "centres": nation["centres"], "exil": nation["exil"], "niveaux": best, "prenoms": first, "noms": last}
     countries = {code: {"nom": p["nom"], "drapeau": p["drapeau"], "continent": p["continent"],
                         "coupe": [p["code"] or cup_code(p["nom"]), f"Coupe {p['coupe']}"], "places": p["places"],

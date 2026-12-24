@@ -14,10 +14,12 @@ const packs=new Map(),pictures=new Map();
 const pack=div=>{if(!packs.has(div))packs.set(div,fetch(`data/packs/${div}.json`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{packs.delete(div);throw e}));return packs.get(div)};
 const blob=code=>URL.createObjectURL(new Blob([Uint8Array.from(atob(code),c=>c.charCodeAt(0))],{type:'image/webp'}));
 async function picture(id){if(!pictures.has(id)){const all=await pack(E.club(id).div);if(!pictures.has(id))pictures.set(id,[blob(all[id][0]),all[id][1]?blob(all[id][1]):shield(id)])}return pictures.get(id)}
-// Un club, un visage, un âge : l'image se peint une fois, et les plus anciennes laissent leur place.
+// Tant qu'il n'a pas de club, le joueur porte la tenue de sa sélection : `id` est un club, ou le code d'une nation.
+const outfit=async id=>E.nation(id)?`data/selections/${id}.webp`:(await picture(id))[0];
+// Une tenue, un visage, un âge : l'image se peint une fois, et les plus anciennes laissent leur place.
 const dressed=new Map(),LOOK={peau:1,cheveux:1};
-function portrait(id,look,age){const key=[id,look.peau,look.cheveux,age].join();if(!dressed.has(key)){dressed.set(key,picture(id).then(p=>F.dress(p[0],look,age)));if(dressed.size>40){const [old,url]=dressed.entries().next().value;dressed.delete(old);url.then(URL.revokeObjectURL,()=>{})}}return dressed.get(key)}
-function hydrate(root){for(const img of root.querySelectorAll('img[data-look]')){const [id,peau,cheveux,age]=img.dataset.look.split(',').map(Number);img.style.visibility='hidden';portrait(id,{peau,cheveux},age).then(url=>{img.src=url;img.style.visibility=''},()=>{})}
+function portrait(id,look,age){const key=[id,look.peau,look.cheveux,age].join();if(!dressed.has(key)){dressed.set(key,outfit(id).then(url=>F.dress(url,look,age)));if(dressed.size>40){const [old,url]=dressed.entries().next().value;dressed.delete(old);url.then(URL.revokeObjectURL,()=>{})}}return dressed.get(key)}
+function hydrate(root){for(const img of root.querySelectorAll('img[data-look]')){const [id,peau,cheveux,age]=img.dataset.look.split(',').map(x=>E.nation(x)?x:+x);img.style.visibility='hidden';portrait(id,{peau,cheveux},age).then(url=>{img.src=url;img.style.visibility=''},()=>{})}
  for(const img of root.querySelectorAll('img[data-club]')){const id=+img.dataset.club,k=+img.dataset.k,known=pictures.get(id);if(known)img.src=known[k];else{img.style.visibility='hidden';picture(id).then(p=>{img.src=p[k];img.style.visibility=''},()=>{})}}}
 // Un club sans écusson en reçoit un : un écu à ses couleurs, et ses initiales.
 function shield(id){const c=E.club(id),[field,ink,sash]=c.couleurs,words=c.nom.replace(/[^\p{L}\d ]/gu,' ').split(' ').filter(w=>w.length>2||/^[A-Z]{2}$/.test(w)),letters=(words.length>1?words.map(w=>w[0]).join(''):(words[0]||c.nom)).slice(0,words.length>1?3:2).toUpperCase();
@@ -64,7 +66,7 @@ function tabs(){
  return `<nav class="tabs" aria-label="Ma carrière"><button data-do="current" aria-current="page">${icon(key)}${title}</button><button data-do="career">${icon('career')}Carrière</button><button data-do="collection">${icon('cup')}Collection</button></nav>`;
 }
 const awardChip=()=>`<span class="comp won" role="img" aria-label="Défi réussi">${icon('cup')}</span>`;
-const hero=(id,cls,html)=>{const [field,ink,sash,hi,lo,shade,trim,opacity]=E.club(id).couleurs;return `<div class="hero ${cls}" style="--hero-field:${field};--hero-field-hi:${hi};--hero-field-lo:${lo};--hero-shade:${shade};--hero-trim:${trim};color:${ink}"><i class="hero-sash" style="background:${sash};opacity:${opacity}"></i><i class="hero-sash thin" style="background:${sash};opacity:${opacity}"></i>${html}</div>`};
+const hero=(id,cls,html)=>{const [field,ink,sash,hi,lo,shade,trim,opacity]=(E.nation(id)||E.club(id)).couleurs;return `<div class="hero ${cls}" style="--hero-field:${field};--hero-field-hi:${hi};--hero-field-lo:${lo};--hero-shade:${shade};--hero-trim:${trim};color:${ink}"><i class="hero-sash" style="background:${sash};opacity:${opacity}"></i><i class="hero-sash thin" style="background:${sash};opacity:${opacity}"></i>${html}</div>`};
 const bust=id=>`<div class="bust">${body(id)}</div>`;
 const bar=(date,menu=true)=>`<header class="topbar"><strong>${menu?stages[s.step][0]:'Carrière'}</strong><span>${date}${menu?` · ${E.age(s)} ans`:''}</span>${themeButton()}</header>`;
 const cta=(text,act,off)=>`<button class="cta" data-do="${act}"${off?' disabled':''}><span>${text}</span>${icon('next')}</button>`;
@@ -76,17 +78,17 @@ const SPOTS={BU:[50,13],AILG:[17,24],MOC:[50,32],AILD:[83,24],MC:[50,50],MDC:[50
 const random=list=>list[Math.floor(Math.random()*list.length)];
 const legend=()=>({defis:{},destins:{},...read(LEGEND,{})});
 const openGifts=()=>Object.keys(legend().defis).length;
-function newDraft(nation='FR',pos='BU',look){const n=E.nation(nation);return {etape:0,nation,pos,depart:'pays',prenom:random(n.prenoms),nom:random(n.noms),look:look||{peau:Math.floor(Math.random()*5),cheveux:Math.floor(Math.random()*3)},club:random(E.divClubs({moves:{}},`${n.debut}1`)).id}}
+function newDraft(nation='FR',pos='BU',look){const n=E.nation(nation);return {etape:0,nation,pos,depart:'pays',prenom:random(n.prenoms),nom:random(n.noms),look:look||{peau:Math.floor(Math.random()*5),cheveux:Math.floor(Math.random()*3)}}}
 const swatches=(kind,list)=>`<div class="swatches" role="group" aria-label="${kind==='peau'?'Peau':'Cheveux'}">${list.map((c,i)=>`<button data-do="look" data-v="${kind}:${i}" aria-pressed="${draft.look[kind]===i}" aria-label="${kind==='peau'?'Peau':'Cheveux'} ${i+1}" style="--swatch:rgb(${c})"></button>`).join('')}</div>`;
-const BIRTH=[()=>{const past=read(LIVES,[]).length||openGifts();return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.club,'scene birth',bust(draft.club))}<div class="body"><div class="heading"><h1 class="page-title">Tu as 16 ans</h1>${installer?'<button class="button" data-do="install">Installer</button>':past?'<button class="button" data-do="collection">Collection</button>':''}</div>
+const BIRTH=[()=>{const past=read(LIVES,[]).length||openGifts();return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.nation,'scene birth',bust(draft.nation))}<div class="body"><div class="heading"><h1 class="page-title">Tu as 16 ans</h1>${installer?'<button class="button" data-do="install">Installer</button>':past?'<button class="button" data-do="collection">Collection</button>':''}</div>
  <div class="looks">${swatches('peau',F.SKINS)}${swatches('cheveux',F.HAIRS)}</div>
  <div class="names"><label>Prénom<input class="field" id="prenom" maxlength="14" autocomplete="off" value="${esc(draft.prenom)}"></label><label>Nom<input class="field" id="nom" maxlength="14" autocomplete="off" value="${esc(draft.nom)}"></label></div>
  <button class="button country" data-do="nations" aria-label="Changer de nationalité">${flag(E.nation(draft.nation).drapeau)}<span class="cut">${esc(E.nation(draft.nation).nom)}</span><span class="muted">Changer</span></button></div>`,cta('Choisir mon départ','step'))},
- ()=>{const open=E.departs(draft.nation);return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.club,'scene wide',bust(draft.club))}<div class="body"><h1 class="page-title">Ton point de départ</h1>
+ ()=>{const open=E.departs(draft.nation);return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.nation,'scene wide',bust(draft.nation))}<div class="body"><h1 class="page-title">Ton point de départ</h1>
  <div class="choices">${open.map(d=>`<button class="choice" data-do="depart" data-v="${d.id}"><span class="line"><b class="cut">${DEPARTS[d.id].nom}</b><span class="comps">${d.pays.slice(0,3).map(k=>flag(E.pays(k).drapeau,E.pays(k).nom)).join('')}</span></span>${hints([[1,DEPARTS[d.id].plus],[-1,DEPARTS[d.id].moins]])}</button>`).join('')}</div></div>`,`<button class="button back" data-do="back">${icon('back')}Retour</button>`)},
  ()=>page(bar(`${E.FIRST_YEAR}`,false),`<div class="body"><h1 class="page-title">Ton poste</h1><div class="pitch" role="radiogroup" aria-label="Poste"><i class="edge"></i><i class="half"></i><i class="circle"></i>${E.POSITIONS.map(p=>`<button class="spot ${E.LINE[p]}" role="radio" data-do="position" data-v="${p}" aria-checked="${p===draft.pos}" aria-label="${E.POSITION_NAMES[p]}" style="left:${SPOTS[p][0]}%;top:${SPOTS[p][1]}%">${p}</button>`).join('')}</div></div>`,
   `<button class="button" data-do="back">${icon('back')}Retour</button>${cta(`Devenir ${E.POSITION_NAMES[draft.pos].toLowerCase()}`,'step')}`),
- ()=>{const next=Object.values(DONS).filter(d=>d.seuil>openGifts()).sort((a,b)=>a.seuil-b.seuil)[0],left=next&&next.seuil-openGifts();return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.club,'scene close',bust(draft.club))}<div class="body"><div class="heading"><h1 class="page-title">Ton don</h1>${next?`<span class="muted">Un nouveau dans ${left} défi${left>1?'s':''}</span>`:''}</div>
+ ()=>{const next=Object.values(DONS).filter(d=>d.seuil>openGifts()).sort((a,b)=>a.seuil-b.seuil)[0],left=next&&next.seuil-openGifts();return page(bar(`${E.FIRST_YEAR}`,false),`${hero(draft.nation,'scene close',bust(draft.nation))}<div class="body"><div class="heading"><h1 class="page-title">Ton don</h1>${next?`<span class="muted">Un nouveau dans ${left} défi${left>1?'s':''}</span>`:''}</div>
  <div class="choices">${draft.dons.map(k=>`<button class="choice" data-do="begin" data-v="${k}"><b>${DONS[k].nom}</b>${hints([[1,DONS[k].plus],[-1,DONS[k].moins]])}</button>`).join('')}</div></div>`,`<button class="button back" data-do="back">${icon('back')}Retour</button>`)}];
 function creation(){draft??=newDraft();return BIRTH[draft.etape]()}
 
@@ -226,14 +228,14 @@ const ACTIONS={
   button.outerHTML=themeButton();
   app.querySelector('[data-do="theme"]').focus({preventScroll:true});
  },
- nation:v=>{keepNames();const fresh=newDraft(v,draft.pos,draft.look);draft=draft.sien?{...draft,nation:v,club:fresh.club}:fresh;sheet.close();draw()},
+ nation:v=>{keepNames();const fresh=newDraft(v,draft.pos,draft.look);draft=draft.sien?{...draft,nation:v}:fresh;sheet.close();draw()},
  nations(){keepNames();show(nationsSheet());sheet.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'})},
  anywhere(){ACTIONS.nation(random(Object.keys(E.nations()).filter(k=>k!==draft.nation)))},
  depart(v){draft.depart=v;draft.etape++;draw()},
  position:v=>{keepNames();draft.pos=v;draw()},
  step(){keepNames();draft.etape++;if(draft.etape===3)draft.dons=E.gifts(draft.pos,openGifts());draw()},
  back(){draft.etape--;draw()},
- look(v){keepNames();const [k,i]=v.split(':');draft.look={...draft.look,[k]:+i};for(const b of app.querySelectorAll(`[data-v^="${k}:"]`))b.setAttribute('aria-pressed',b.dataset.v===v);const img=app.querySelector('.birth img[data-look]'),look=draft.look;portrait(draft.club,look,16).then(url=>{if(draft?.look===look)img.src=url})},
+ look(v){keepNames();const [k,i]=v.split(':');draft.look={...draft.look,[k]:+i};for(const b of app.querySelectorAll(`[data-v^="${k}:"]`))b.setAttribute('aria-pressed',b.dataset.v===v);const img=app.querySelector('.birth img[data-look]'),look=draft.look;portrait(draft.nation,look,16).then(url=>{if(draft?.look===look)img.src=url})},
  begin(don){s=E.create({...draft,don,deja:seenBefore()});draft=null;chosen=0;navigator.storage?.persist?.();commit()},
  choose:v=>{chosen=+v;draw()},
  academy(){E.signAcademy(s,chosen);commit()},
