@@ -248,7 +248,8 @@ main.phone{position:relative;display:flex;flex-direction:column;height:100dvh;ma
 .phone .bubble small{color:var(--good);font:700 15px/20px var(--display);letter-spacing:1px;text-transform:uppercase}
 .phone .bubble.speech{background:none;box-shadow:none;margin:0;padding:0;width:100%}
 .speech h1{font:italic 700 30px/1.1 var(--display);margin:3px 0 8px}
-[data-step=dilemme] .scene{flex:1 1 0;min-height:170px;max-height:36dvh}
+/* L'image prend la place libre jusqu'à son maximum, le texte garde le reste. */
+[data-step=dilemme] .scene{flex:999 1 0;min-height:170px;max-height:36dvh}
 [data-step=dilemme] .body{flex:1 0 auto}
 [data-step=dilemme] .choices{margin-top:auto;padding-bottom:0}
 [data-step=dilemme] .hints{font:600 16px/19px var(--display)}
@@ -280,8 +281,10 @@ main.phone{position:relative;display:flex;flex-direction:column;height:100dvh;ma
 .phone .foot>.cta{height:auto}
 [data-step=saison] .lines .small{margin-left:auto;white-space:nowrap}
 [data-step=saison] .lines .stars{margin-left:4px!important}
-.phone .scene:not(.birth) .bust{max-width:41dvh}
-.phone .scene:has(.versus) .bust{max-width:47%}
+/* Le visage n'est jamais coupé : le menton est à 0,69 fois la largeur du buste, le col à 0,82. La largeur suit donc la hauteur du bandeau. */
+.phone .hero.scene{container-type:size}
+.phone .scene .bust{max-width:110cqh}
+.phone .scene:has(.versus) .bust{max-width:min(47%,110cqh)}
 
 .phone .scene.match{max-height:28dvh}
 
