@@ -147,6 +147,7 @@ function recap(){const q=s.saisons.at(-1),d=E.divOf(s,q.club),div=q.div,rows=[],
 const allOffers=()=>[...s.offres,...(s.reste?[s.reste]:[])];
 function agentSays(){const o=s.offres,left=s.contrat.fin-s.an,low=t=>E.role(t.part).toLowerCase();
  if(!o.length)return 'Personne n’a appelé cet été. On se remet au travail.';
+ const mad=o.find(x=>x.type==='foudre');if(mad)return `Assieds-toi. ${E.club(mad.id).nom}. Oui, ce ${E.club(mad.id).nom}-là. Leur entraîneur a vu un match, un seul, et il ne veut que toi.`;
  const early=o.find(x=>x.type==='pepite');if(early)return `${E.club(early.id).nom} vient chercher un gamin de ${E.age(s)} ans à l’autre bout de la carte. Grande maison, longue attente. À toi de voir.`;
  const big=o.find(x=>x.preteur&&!x.nego);if(big)return `${E.club(big.id).nom} te veut, mais tu y serais barré. Demande à être prêté d’abord.`;
  const loan=o.find(x=>x.type==='pret');if(loan)return `Va jouer un an à ${E.club(loan.id).nom}. Ici, tu regarderais les autres.`;

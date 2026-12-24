@@ -10,7 +10,8 @@ réseau. Référence d'écran : Pixel 9 Pro XL.
 où sa famille est partie. Le talent est le même partout, pas les yeux posés dessus : un club ne recrute pas quatre étages
 plus bas, et l'on n'apprend plus grand-chose dans un championnat trop petit pour soi. D'où des échelons (Pérou, Argentine,
 Portugal, Angleterre), des filières (la Suède vend aux Pays-Bas, le Ghana au Danemark), et parfois un grand d'Europe qui
-vient chercher un gamin de 18 ans.
+vient chercher un gamin de 18 ans. Rarement (une carrière sur vingt environ), un grand club tombe même amoureux d'un inconnu de
+21 à 29 ans et l'emmène sans étape : son entraîneur lui donne une saison pour saisir sa chance.
 
 ## Jouer sur le PC
 

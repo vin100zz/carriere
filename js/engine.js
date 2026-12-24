@@ -262,6 +262,10 @@ export function tie(s,id){const to=divOf(s,id),here=divOf(s,s.club),a=age(s),rou
  return known*leap*(here.rang>2?.5:1)*(to.pays==='SA'||to.continent===here.continent&&to.rang<=2?1:a>=31&&to.rang===2?.6:to.continent==='EU'&&to.rang<=2?.8:.15)}
 // Le gamin que l'Europe vient chercher chez lui : rare, et seulement si le talent est immense.
 const spotted=s=>age(s)<=20&&divOf(s,s.club).rang>1&&s.saisons.at(-1).m>=4&&rnd(s)<clamp((potential(s)-147)/65,0,.4)*(['BR','AR'].includes(divOf(s,s.club).pays)?1.8:[1,1,.7,.2][divOf(s,s.club).rang-1]);
+// Le coup de foudre : un géant qui vient chercher un inconnu dans un petit championnat, à l'âge où plus personne n'y croit.
+// Il faut une grande saison et beaucoup de chance ; l'entraîneur, lui, a promis de le faire jouer.
+const struck=s=>{const q=s.saisons.at(-1);return age(s)>=21&&age(s)<=29&&divOf(s,s.club).rang>=3&&q.m>=20&&q.note>=6.9&&rnd(s)<.05+clamp((q.note-6.9)*.12,0,.05)};
+const FAITH=15; // il s'efface dès l'été suivant : une saison pour saisir sa chance
 function offers(s,keeper){const l=level(s),a=age(s),last=s.saisons.at(-1),shown=a<=22?Math.min(potential(s),l+30):l,gem=spotted(s),far=sight(s)+gauss(s)*5+(gem?8:0);
  const pool=W.clubs.filter(c=>{if(c.id===s.club)return false;const f=strength(s,c.id),d=divOf(s,c.id);if(f<l-26||(d.pays==='SA'&&(a<27||l<122)))return false;
    if(f>shown+16||(d.pays===divOf(s,s.club).pays?f-6:(f+median(s,d.id))/2)>far)return false;return rnd(s)<tie(s,c.id)}).map(c=>{const part=share(s,c.id);return {id:c.id,part,rep:strength(s,c.id),salaire:wage(s,c.id,part)}}).filter(o=>o.part>=(a<=20?.07:.16));
@@ -269,12 +273,13 @@ function offers(s,keeper){const l=level(s),a=age(s),last=s.saisons.at(-1),shown=
  const take=(list,by,kind)=>{const best=list.filter(o=>!out.some(x=>x.id===o.id)).sort((x,y)=>by(y)-by(x)).slice(0,3);if(best.length)out.push({...pick(s,best),type:kind})};
  const wanted=Math.min(3,Math.floor(demand+rnd(s)));
  if(wanted>0)take(pool.filter(o=>o.part>=.16&&o.rep>=strength(s,s.club)-4),o=>o.rep,'ambition');
+ if(struck(s))take(W.clubs.filter(c=>divOf(s,c.id).rang<=2&&strength(s,c.id)>=146&&strength(s,c.id)<l+34).map(c=>({id:c.id,part:share(s,c.id,{promise:FAITH}),rep:strength(s,c.id),salaire:wage(s,c.id)})),o=>o.part*70+rnd(s)*45,'foudre');
  if(gem&&a>=18)take(W.clubs.filter(c=>divOf(s,c.id).rang===1&&strength(s,c.id)>134&&strength(s,c.id)<potential(s)+10&&rnd(s)<.35).map(c=>({id:c.id,part:share(s,c.id),rep:strength(s,c.id),salaire:wage(s,c.id)})),o=>o.rep+rnd(s)*12,'pepite');
  if(a<=29&&share(s)<.42&&s.contrat.fin>s.an&&(a<=23||rnd(s)<.7))take(borrowers(s,s.club).map(o=>({...o,salaire:s.contrat.salaire})),o=>o.rep+rnd(s)*14,'pret');
  if(keeper&&!out.some(o=>o.id===keeper)){const part=share(s,keeper);out.push({id:keeper,part,salaire:wage(s,keeper,part),type:'jeu'})}
  if(wanted>1)take(pool.filter(o=>o.part>=.66),o=>o.rep,'jeu');
  if(wanted>2||(a>=30&&wanted>1))take(pool,o=>o.salaire,'argent');
- return out.slice(0,3).map(o=>({id:o.id,preteur:a<=24&&o.type!=='pret'&&o.part<.42?borrowers(s,o.id,.55)[Math.floor(rnd(s)*5)]?.id??null:null,type:o.type,part:o.part,salaire:o.salaire,fin:o.type==='pret'?s.an+1:s.an+(a>=33?1:a>=30?2:o.type==='jeu'?3:a>=27?3:4),nego:null}))}
+ return out.slice(0,3).map(o=>({id:o.id,preteur:a<=24&&!['pret','foudre'].includes(o.type)&&o.part<.42?borrowers(s,o.id,.55)[Math.floor(rnd(s)*5)]?.id??null:null,type:o.type,part:o.part,salaire:o.salaire,fin:o.type==='pret'?s.an+1:s.an+(a>=33?1:a>=30?2:o.type==='jeu'?3:a>=27?3:4),nego:null}))}
 function fallback(s){const l=level(s),list=W.clubs.filter(c=>c.id!==s.club).map(c=>({id:c.id,part:share(s,c.id),gap:Math.abs(strength(s,c.id)-l+4)-(divOf(s,c.id).pays===s.nation?14:0)-tie(s,c.id)*16})).sort((a,b)=>a.gap-b.gap),o=list[Math.floor(rnd(s)*4)];return {id:o.id,type:'jeu',part:o.part,salaire:wage(s,o.id,o.part),fin:s.an+1,nego:null}}
 function stay(s){const part=share(s),left=s.contrat.fin-s.an,market=wage(s,s.club,part);
  if(left<=0&&(part<.17||(age(s)>=34&&part<.42)))return null;
@@ -287,6 +292,7 @@ export function sign(s,o){const moved=o.id!==s.club;
  if(o.type==='pret'){s.pret={club:s.club,contrat:{...s.contrat}};s.club=o.id}
  else{s.club=o.id;s.contrat={salaire:o.salaire,fin:o.fin};if(o.pretA){s.pret={club:o.id,contrat:{...s.contrat}};s.club=o.pretA}}
  if(moved){welcome(s,55);s.promesse=0;s.drapeaux.capitaine=0;if(!s.pret)s.placard=null}
+ if(o.type==='foudre')s.promesse=FAITH;
  if(o.froid)move(s,'coach',-9);if(o.nego?.ok&&o.nego.kind==='jeu')s.promesse+=7;if(o.nego?.ok&&o.nego.kind==='prime')s.gains+=o.salaire*6;
  openSeason(s)}
 export const canRetire=s=>age(s)>=32;
