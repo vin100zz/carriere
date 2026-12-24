@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 clubs = np.stack([np.asarray(Image.open(io.BytesIO(base64.b64decode(images[0]))).convert("RGBA"))
                   for pack in sorted((ROOT / "data/packs").glob("*.json"))
                   for images in json.loads(pack.read_text("utf-8")).values()])
-rgb, alpha = np.median(clubs[..., :3], 0) / 255, clubs[0, ..., 3] / 255
+# Les images des clubs sont opaques : la silhouette, commune à tous, est dans img/contour.png.
+rgb, alpha = np.median(clubs[..., :3], 0) / 255, np.asarray(Image.open(ROOT / "img/contour.png").convert("RGBA"))[..., 0] / 255
 h, w = alpha.shape
 ys, xs = np.mgrid[0:h, 0:w].astype(float)
 top, low = rgb.max(-1), rgb.min(-1)
