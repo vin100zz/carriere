@@ -1,6 +1,6 @@
-# Carrière
+<a href="https://vin100zz.github.io/carriere/"><img src="docs/affiche.jpg" alt="Carrière" width="100%"></a>
 
-**Jouer : https://vin100zz.github.io/carriere/**
+# Carrière
 
 Jeu de gestion pour téléphone : une carrière de footballeur, de 16 ans à la retraite. Pas de match à jouer : on choisit
 ses clubs, son travail, ses réponses aux dilemmes, et l'on vit avec. Application web installable (PWA), jouable sans
